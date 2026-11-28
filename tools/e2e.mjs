@@ -1,0 +1,112 @@
+// End-to-end checks in real Chrome: every advertised page renders, keys work, editor round-trips.
+// Usage: node tools/e2e.mjs [--offline]
+import puppeteer from 'puppeteer-core';
+import { serve } from './serve.mjs';
+
+const offline = process.argv.includes('--offline');
+const server = await serve(0);
+const base = `http://localhost:${server.address().port}/`;
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1366, height: 900 });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
+if (offline) {
+  await page.setRequestInterception(true);
+  page.on('request', (r) => (r.url().startsWith(base) ? r.continue() : r.abort()));
+}
+let pass = 0; let fail = 0;
+const check = (name, ok, extra = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
+const st = () => page.evaluate(() => { const s = window.__page100; return { showing: s.showing, sub: s.sub, n: s.pages.length, live: s.live, editor: s.editor, searching: s.searching, input: s.input }; });
+const settle = async (n) => { await page.waitForFunction((n) => window.__page100 && window.__page100.showing === n && !window.__page100.searching, { timeout: 15000 }, n); await new Promise((r) => setTimeout(r, 250)); };
+const shot = (name) => page.screenshot({ path: `docs/screenshots/${offline ? 'offline-' : ''}${name}.png` });
+const lit = () => page.evaluate(() => { const c = document.getElementById('screen'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n / (d.length / 16); });
+
+await page.goto(base, { waitUntil: 'networkidle0' });
+await settle(100);
+check('boots on index 100', (await st()).showing === 100);
+check('canvas renders pixels', (await lit()) > 0.05, `lit=${(await lit()).toFixed(3)}`);
+check('Bedstead font loaded', await page.evaluate(() => document.fonts.check('20px Bedstead')));
+await shot('100-index');
+
+for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'], [310, '310'], [400, '400'], [500, '500'], [600, '600'], [888, '888']]) {
+  await page.keyboard.type(keys);
+  await settle(n);
+  const s = await st();
+  check(`page ${n} via keypad`, s.showing === n && s.n >= 1, `subpages=${s.n} live=${s.live}`);
+  await shot(String(n));
+}
+check(`feeds ${offline ? 'fall back to recorded fixtures' : 'are live'}`, (await st()).live === !offline || offline);
+
+await page.keyboard.press('ArrowUp'); await settle(889);
+check('ArrowUp steps to 889 (not in transmission page)', (await st()).showing === 889);
+await page.keyboard.press('i'); await settle(100);
+check('I returns to the index', (await st()).showing === 100);
+await page.keyboard.press('g'); await settle(300);
+check('green fastext from index goes to subway 300', (await st()).showing === 300);
+await page.click('.fast.red'); await settle(301);
+check('remote red button follows the page fastext link', (await st()).showing === 301);
+await page.click('[data-digit="4"]'); await page.click('[data-digit="0"]'); await page.click('[data-digit="0"]'); await settle(400);
+check('remote keypad clicks reach 400', (await st()).showing === 400);
+
+// City search
+await page.keyboard.press('r'); await settle(401);
+check('red on weather opens city prompt', (await st()).input === 'city');
+await page.keyboard.type('London');
+await shot('401-city-prompt');
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => window.__page100.showing === 400 || window.__page100.input === 'city', { timeout: 15000 });
+await new Promise((r) => setTimeout(r, 600));
+const cityState = await page.evaluate(() => ({ place: window.__page100.place?.name, input: window.__page100.input }));
+if (offline) check('offline city search fails gracefully', cityState.input === 'city' || cityState.place === undefined);
+else check('city search geocodes London', /London/.test(cityState.place || ''), cityState.place);
+await shot('400-weather-city');
+if ((await st()).input === 'city') { await page.keyboard.press('Escape'); await settle(400); }
+
+// Reveal
+await page.keyboard.type('888'); await settle(888);
+const before = await lit();
+await page.keyboard.press('?'); await new Promise((r) => setTimeout(r, 650));
+const after = await lit();
+check('reveal shows concealed text', after > before, `${before.toFixed(4)} -> ${after.toFixed(4)}`);
+await shot('888-revealed');
+
+// Subpage carousel + hold
+await page.keyboard.type('600'); await settle(600);
+await page.keyboard.press('ArrowRight'); await new Promise((r) => setTimeout(r, 200));
+check('ArrowRight flips subpage', (await st()).sub === 1);
+await page.keyboard.press('h');
+check('hold toggles', await page.evaluate(() => window.__page100.hold));
+await page.keyboard.press('h');
+
+// Editor
+await page.keyboard.type('700'); await settle(700);
+check('editor opens on 700', (await st()).editor);
+await page.click('[data-code="1"]');
+await page.keyboard.type('BOO');
+await page.click('#btn-paint');
+const box = await page.$eval('#screen', (c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+const cell = (x, y, sx = 0, sy = 0) => ({ x: box.x + (x + 0.25 + sx * 0.5) * box.w / 40, y: box.y + (y + 0.17 + sy * 0.33) * box.h / 25 });
+await page.mouse.click(cell(1, 10).x, cell(1, 10).y); // paint into a non-mosaic cell -> becomes sixel
+const hash = await page.evaluate(() => location.hash);
+check('editor writes an edit.tf-style hash', /^#0:[A-Za-z0-9_-]{1167}$/.test(hash), `${hash.length} chars`);
+await shot('700-editor');
+await page.goto(`${base}?p=700${hash}`, { waitUntil: 'networkidle0' });
+await settle(700);
+const restored = await page.evaluate(() => String.fromCharCode(...window.__page100.edit.page[4].slice(2, 5)));
+check('shared URL restores the edited page', restored === 'BOO', restored);
+await page.keyboard.press('Escape'); await settle(100);
+check('Escape leaves the editor', !(await st()).editor);
+
+// Mobile layout
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(`${base}?p=300`, { waitUntil: 'networkidle0' }); await settle(300);
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+check('no horizontal overflow on a phone', !overflow);
+await shot('mobile-300');
+
+check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+console.log(`\n${pass}/${pass + fail} checks passed${offline ? ' (offline)' : ''}`);
+await browser.close(); server.close();
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page 100: teletext, resurrected</title>
+<meta name="description" content="A real Level 1 teletext decoder, back from the dead with live news, NYC subway status, weather and a page editor.">
+<link rel="preload" href="assets/bedstead.otf" as="font" type="font/otf" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="stage">
+  <header class="brand">
+    <h1>PAGE <span>100</span></h1>
+    <p>Teletext went dark in 2012. Tonight it is back on air, with live data.</p>
+  </header>
+  <div class="set">
+    <div id="tv" class="tv">
+      <div class="bezel">
+        <canvas id="screen" aria-label="Teletext screen" role="img"></canvas>
+        <div class="glass"></div>
+      </div>
+      <div class="chin">
+        <span id="status-live" class="pill live">LIVE</span>
+        <span id="status-sub" class="pill sub"></span>
+        <span class="model">PAGE100 · LEVEL 1 · 40x25</span>
+      </div>
+    </div>
+    <aside class="remote" aria-label="Remote control">
+      <div class="keypad">
+        <button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button>
+        <button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button>
+        <button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button>
+        <button id="btn-index" class="wide" title="Index (I)">IDX</button><button data-digit="0">0</button>
+        <span></span>
+      </div>
+      <div class="rocker">
+        <button id="btn-up" title="Next page (Up)">P+</button>
+        <button id="btn-down" title="Previous page (Down)">P−</button>
+      </div>
+      <div class="fastrow">
+        <button class="fast red" title="R"></button><button class="fast green" title="G"></button>
+        <button class="fast yellow" title="Y"></button><button class="fast cyan" title="C"></button>
+      </div>
+      <div class="rocker">
+        <button id="btn-reveal" title="Reveal (?)">?</button>
+        <button id="btn-hold" title="Hold (H)">HOLD</button>
+      </div>
+      <div class="toolbar" aria-label="Editor tools">
+        <p>EDITOR TOOLS (page 700)</p>
+        <div class="swatches">
+          <button data-code="1" class="sw red" title="Red text"></button><button data-code="2" class="sw green" title="Green text"></button>
+          <button data-code="3" class="sw yellow" title="Yellow text"></button><button data-code="4" class="sw blue" title="Blue text"></button>
+          <button data-code="5" class="sw magenta" title="Magenta text"></button><button data-code="6" class="sw cyan" title="Cyan text"></button>
+          <button data-code="7" class="sw white" title="White text"></button>
+        </div>
+        <div class="swatches mos">
+          <button data-code="17" class="sw red" title="Red mosaic"></button><button data-code="18" class="sw green" title="Green mosaic"></button>
+          <button data-code="19" class="sw yellow" title="Yellow mosaic"></button><button data-code="20" class="sw blue" title="Blue mosaic"></button>
+          <button data-code="21" class="sw magenta" title="Magenta mosaic"></button><button data-code="22" class="sw cyan" title="Cyan mosaic"></button>
+          <button data-code="23" class="sw white" title="White mosaic"></button>
+        </div>
+        <div class="tools">
+          <button data-code="13" title="Double height">DBL</button><button data-code="8" title="Flash">FLASH</button>
+          <button data-code="29" title="New background">BG</button><button data-code="24" title="Conceal">HIDE</button>
+          <button id="btn-paint" title="Click sixels to paint">PAINT</button>
+          <button id="btn-share" title="Copy shareable link">SHARE</button>
+          <button id="btn-clear" title="Blank page">CLEAR</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <p class="hint">Type a page number · <kbd>↑</kbd><kbd>↓</kbd> step · <kbd>R</kbd><kbd>G</kbd><kbd>Y</kbd><kbd>C</kbd> fastext · <kbd>?</kbd> reveal · <kbd>H</kbd> hold</p>
+  <div id="toast" class="toast" role="status"></div>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

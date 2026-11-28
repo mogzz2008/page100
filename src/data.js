@@ -1,0 +1,197 @@
+// Live feeds for the magazine. Every adapter is pure (raw JSON in, page-ready data out),
+// so tests run against captured fixtures, and the app falls back to the same fixtures offline.
+
+export const SOURCES = {
+  hnTop: 'https://hacker-news.firebaseio.com/v0/topstories.json',
+  hnItem: (id) => `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
+  subwayAlerts: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json',
+  elevators: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json',
+  weather: (lat, lon) => 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon
+    + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+    + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=5',
+  geocode: (q) => `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(q)}`,
+  onThisDay: (m, d) => `https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
+};
+
+export const SUBWAY_LINES = [
+  ['1', '2', '3'], ['4', '5', '6'], ['7'], ['A', 'C', 'E'], ['B', 'D', 'F', 'M'],
+  ['G'], ['J', 'Z'], ['L'], ['N', 'Q', 'R', 'W'], ['S'], ['SI'],
+];
+
+const SEVERITY = [
+  [/suspend|no trains|not running|part suspended/i, 4, 'SUSPENDED'],
+  [/delay/i, 3, 'DELAYS'],
+  [/reroute|detour/i, 3, 'REROUTED'],
+  [/slow/i, 2, 'SLOW SPEEDS'],
+  [/planned|skip|express to local|local to express|weekend|weekday|late night/i, 1, 'PLANNED WORK'],
+  [/notice|elevator|station/i, 0, 'GOOD SERVICE'],
+];
+
+export function classifyAlert(type, header = '') {
+  const s = `${type} ${type ? '' : header}`;
+  for (const [re, level, label] of SEVERITY) if (re.test(s)) return { level, label };
+  return { level: 1, label: 'SERVICE CHANGE' };
+}
+
+/** Collapse GTFS-RT JSON (or our trimmed fixture) into alerts active at `now` (seconds). */
+export function activeAlerts(raw, now = Date.now() / 1000) {
+  if (raw && Array.isArray(raw.alerts)) return raw.alerts;
+  const out = [];
+  for (const e of raw?.entity || []) {
+    const al = e.alert;
+    if (!al) continue;
+    const periods = al.active_period || [];
+    const live = periods.length === 0 || periods.some((p) => (p.start || 0) <= now && (!p.end || p.end >= now));
+    if (!live) continue;
+    const routes = [...new Set((al.informed_entity || []).map((i) => i.route_id).filter(Boolean))].sort();
+    if (!routes.length) continue;
+    const header = (al.header_text?.translation || []).find((t) => t.language === 'en')?.text || '';
+    const type = al['transit_realtime.mercury_alert']?.alert_type || '';
+    out.push({ id: e.id, routes, type, header, start: Math.min(...periods.map((p) => p.start || now)) });
+  }
+  return out;
+}
+
+/** One status row per line group, worst alert wins, like the board in every station. */
+export function lineStatus(alerts) {
+  return SUBWAY_LINES.map((group) => {
+    let worst = { level: -1, label: 'GOOD SERVICE' };
+    const mine = [];
+    for (const a of alerts) {
+      if (!a.routes.some((r) => group.includes(r) || (group.includes('S') && /^(GS|FS|H)$/.test(r)))) continue;
+      const c = classifyAlert(a.type, a.header);
+      mine.push({ ...a, ...c });
+      if (c.level > worst.level) worst = c;
+    }
+    if (worst.level <= 0) worst = { level: 0, label: 'GOOD SERVICE' };
+    mine.sort((a, b) => b.level - a.level);
+    return { group, status: worst.label, level: worst.level, alerts: mine };
+  });
+}
+
+/** Strip the MTA's [A] bullet markup to plain teletext text: "[A] trains" -> "A trains". */
+export function cleanAlertText(text) {
+  return String(text || '').replace(/\[([A-Z0-9]{1,2})\]/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+export function elevatorOutages(raw) {
+  return (raw || [])
+    .filter((o) => o.isupcomingoutage !== 'Y')
+    .map((o) => ({
+      station: o.station,
+      lines: o.trainno,
+      kind: o.equipmenttype === 'ES' ? 'ESCALATOR' : 'ELEVATOR',
+      ada: o.ADA === 'Y',
+      reason: o.reason,
+      since: o.outagedate,
+      back: o.estimatedreturntoservice,
+      serving: o.serving,
+    }))
+    .sort((a, b) => Number(b.ada) - Number(a.ada) || a.station.localeCompare(b.station));
+}
+
+const WMO = new Map([
+  [0, ['CLEAR', 'sun']], [1, ['MAINLY CLEAR', 'sun']], [2, ['PARTLY CLOUDY', 'partly']], [3, ['OVERCAST', 'cloud']],
+  [45, ['FOG', 'fog']], [48, ['RIME FOG', 'fog']], [51, ['LIGHT DRIZZLE', 'rain']], [53, ['DRIZZLE', 'rain']],
+  [55, ['HEAVY DRIZZLE', 'rain']], [56, ['FREEZING DRIZZLE', 'rain']], [57, ['FREEZING DRIZZLE', 'rain']],
+  [61, ['LIGHT RAIN', 'rain']], [63, ['RAIN', 'rain']], [65, ['HEAVY RAIN', 'rain']], [66, ['FREEZING RAIN', 'rain']],
+  [67, ['FREEZING RAIN', 'rain']], [71, ['LIGHT SNOW', 'snow']], [73, ['SNOW', 'snow']], [75, ['HEAVY SNOW', 'snow']],
+  [77, ['SNOW GRAINS', 'snow']], [80, ['SHOWERS', 'rain']], [81, ['SHOWERS', 'rain']], [82, ['VIOLENT SHOWERS', 'rain']],
+  [85, ['SNOW SHOWERS', 'snow']], [86, ['SNOW SHOWERS', 'snow']], [95, ['THUNDERSTORM', 'storm']],
+  [96, ['THUNDER + HAIL', 'storm']], [99, ['THUNDER + HAIL', 'storm']],
+]);
+
+export function describeWeather(code) {
+  const [label, icon] = WMO.get(Number(code)) || ['UNKNOWN', 'cloud'];
+  return { label, icon };
+}
+
+export function weatherSummary(raw, place = 'NEW YORK') {
+  const cur = raw?.current || {};
+  const d = raw?.daily || {};
+  const days = (d.time || []).map((t, i) => ({
+    date: t,
+    hi: Math.round(d.temperature_2m_max?.[i]),
+    lo: Math.round(d.temperature_2m_min?.[i]),
+    rain: d.precipitation_probability_max?.[i] ?? null,
+    ...describeWeather(d.weather_code?.[i]),
+  }));
+  return {
+    place: String(place).toUpperCase(),
+    temp: Math.round(cur.temperature_2m),
+    feels: Math.round(cur.apparent_temperature),
+    humidity: cur.relative_humidity_2m,
+    wind: Math.round(cur.wind_speed_10m),
+    isDay: cur.is_day !== 0,
+    ...describeWeather(cur.weather_code),
+    days,
+  };
+}
+
+export function hnStories(items) {
+  return (items || []).filter((s) => s && s.title).map((s) => ({
+    id: s.id,
+    title: s.title,
+    score: s.score ?? 0,
+    by: s.by ?? '',
+    comments: s.descendants ?? 0,
+    host: s.url ? new URL(s.url).hostname.replace(/^www\./, '') : 'news.ycombinator.com',
+  }));
+}
+
+export function onThisDay(raw) {
+  return (raw?.selected || []).map((e) => ({ year: e.year, text: e.text })).sort((a, b) => a.year - b.year);
+}
+
+async function getJSON(url, fetchImpl, timeoutMs) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetchImpl(url, { signal: ctl.signal });
+    if (!r.ok) throw new Error(`${r.status} for ${url}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+/**
+ * Live-with-fallback loader. Returns { data, live, error } so every page can show
+ * whether it is on air (LIVE) or a recorded transmission (FIXTURE).
+ */
+export function makeFeeds({ fetchImpl = globalThis.fetch?.bind(globalThis), fixtureBase = './fixtures/', timeoutMs = 6000 } = {}) {
+  const cache = new Map();
+  const fixture = (name) => getJSON(fixtureBase + name, fetchImpl, timeoutMs);
+  async function load(key, liveFn, fixtureName, adapt) {
+    if (cache.has(key)) return cache.get(key);
+    const p = (async () => {
+      try {
+        return { data: adapt(await liveFn()), live: true };
+      } catch (error) {
+        return { data: adapt(await fixture(fixtureName)), live: false, error: String(error?.message || error) };
+      }
+    })();
+    cache.set(key, p);
+    return p;
+  }
+  return {
+    clear() { cache.clear(); },
+    news: () => load('news', async () => {
+      const ids = (await getJSON(SOURCES.hnTop, fetchImpl, timeoutMs)).slice(0, 18);
+      return Promise.all(ids.map((id) => getJSON(SOURCES.hnItem(id), fetchImpl, timeoutMs)));
+    }, 'hn.json', hnStories),
+    subway: () => load('subway', () => getJSON(SOURCES.subwayAlerts, fetchImpl, timeoutMs), 'subway-alerts.json',
+      (raw) => lineStatus(activeAlerts(raw))),
+    elevators: () => load('elevators', () => getJSON(SOURCES.elevators, fetchImpl, timeoutMs), 'elevators.json', elevatorOutages),
+    weather: (place = { name: 'Elmhurst, NY', lat: 40.7365, lon: -73.8783 }) => load(`weather:${place.name}`,
+      () => getJSON(SOURCES.weather(place.lat, place.lon), fetchImpl, timeoutMs), 'weather.json',
+      (raw) => weatherSummary(raw, place.name.split(',')[0])),
+    geocode: async (q) => {
+      const r = await getJSON(SOURCES.geocode(q), fetchImpl, timeoutMs);
+      const g = r?.results?.[0];
+      if (!g) throw new Error(`No place called "${q}"`);
+      return { name: `${g.name}${g.admin1 ? ', ' + g.admin1 : ''}`, lat: g.latitude, lon: g.longitude };
+    },
+    history: (date = new Date()) => load(`otd:${date.getMonth() + 1}-${date.getDate()}`,
+      () => getJSON(SOURCES.onThisDay(date.getMonth() + 1, date.getDate()), fetchImpl, timeoutMs), 'onthisday.json', onThisDay),
+  };
+}

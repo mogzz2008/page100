@@ -1,0 +1,15 @@
+{
+  "name": "page100",
+  "version": "1.0.0",
+  "description": "Teletext, resurrected: a real Level 1 teletext decoder with live data and a page editor.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node tools/serve.mjs 8100",
+    "test": "node --test tests/*.test.js",
+    "check": "node --test tests/*.test.js && node tools/e2e.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0"
+  }
+}

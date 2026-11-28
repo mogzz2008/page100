@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "40x25 geometry guard",
+      "trigger": "PostFileSave",
+      "matcher": "src/pages\\.js$",
+      "action": {
+        "type": "agent",
+        "prompt": "pages.js changed. Re-check that every builder you touched clips to 40 columns and 25 rows, keeps row 0 free for the header and row 24 for Fastext, and that tests/pages.test.js covers any new page. Run the unit tests and fix failures before continuing."
+      }
+    }
+  ]
+}

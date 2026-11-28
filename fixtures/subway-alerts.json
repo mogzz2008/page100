@@ -1,0 +1,97 @@
+{
+"capturedAt": 1795823668,
+"alerts": [
+{
+"id": "lmm:alert:278286:26",
+"routes": [
+"A"
+],
+"type": "Delays",
+"header": "Manhattan-bound [A] trains are running with delays while we address a signal problem near 88 St.",
+"start": 1795819383
+},
+{
+"id": "lmm:alert:278297:26",
+"routes": [
+"D"
+],
+"type": "Delays",
+"header": "Uptown [D] trains are delayed while we conduct an investigation at 79 St.",
+"start": 1795823474
+},
+{
+"id": "lmm:alert:278293:26",
+"routes": [
+"Q"
+],
+"type": "Delays",
+"header": "Uptown [Q] trains are running with delays after we moved a train that had its brakes activated at Cortelyou Rd.",
+"start": 1795821555
+},
+{
+"id": "lmm:planned_work:35124",
+"routes": [
+"1"
+],
+"type": "Planned - Stops Skipped",
+"header": "Downtown [1] skips 125 St",
+"start": 1793005200
+},
+{
+"id": "lmm:planned_work:35011",
+"routes": [
+"SI"
+],
+"type": "Station Notice",
+"header": "[SIR] New Dorp Station - St George-bound - east end entrance is closed until further notice",
+"start": 1790166600
+},
+{
+"id": "lmm:planned_work:34913",
+"routes": [
+"SI"
+],
+"type": "Expect Delays",
+"header": "Fallen leaves may slow [SIR] service",
+"start": 1795204800
+},
+{
+"id": "lmm:planned_work:33366",
+"routes": [
+"E",
+"F"
+],
+"type": "Station Notice",
+"header": "Enter 5 Av/53 St [E][F] Station at 5 Av only - Madison Av side of station is exit only",
+"start": 1776333600
+},
+{
+"id": "lmm:planned_work:31871",
+"routes": [
+"7",
+"7X"
+],
+"type": "Planned - Express to Local",
+"header": "In Queens, all Manhattan-bound [7][7X] local/express trains stop at 74 St-Broadway",
+"start": 1795204800
+},
+{
+"id": "lmm:planned_work:31498",
+"routes": [
+"7"
+],
+"type": "Planned - Stops Skipped",
+"header": "In Queens, Flushing-bound [7] skips 52 St and 69 St\nAll trains at Woodside-61 St board from the Manhattan-bound platform",
+"start": 1779719400
+},
+{
+"id": "lmm:planned_work:29949",
+"routes": [
+"4"
+],
+"type": "Planned - Stops Skipped",
+"header": "In the Bronx, Woodlawn-bound [4] skips Burnside Av",
+"start": 1772444700
+}
+]
+}

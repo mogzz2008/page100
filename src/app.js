@@ -1,0 +1,203 @@
+// UI glue: the TV, the remote, the keyboard, the editor. Everything stateful about pages lives in magazine.js.
+import { createRenderer } from './render.js';
+import { makeFeeds } from './data.js';
+import { headerRow, pressDigit, stepPage, searchSequence, resolvePage } from './magazine.js';
+import { FASTEXT, cityPromptPage } from './pages.js';
+import { C, COLS, ROWS, sixelBits, sixelCode, isMosaicGlyph, charToCode, blankPage } from './teletext.js';
+import { encodePage, decodePageHash } from './hash.js';
+
+const canvas = document.getElementById('screen');
+const tv = document.getElementById('tv');
+const renderer = createRenderer(canvas, { scale: 2 });
+const feeds = makeFeeds({ fixtureBase: './fixtures/' });
+const params = new URLSearchParams(location.search);
+
+const state = {
+  showing: 100, entry: '100', typing: '', pages: [], sub: 0, live: true, hold: false, reveal: false,
+  flashOn: true, searching: false, link: null, input: null, query: '', error: '',
+  place: undefined, editor: false, edit: { page: null, x: 1, y: 4, paint: false, color: C.MOS_YELLOW },
+  fastext: FASTEXT[100],
+};
+window.__page100 = state; // exposed for the end-to-end checks
+
+function current() { return state.pages[state.sub] || blankPage(); }
+
+function frame() {
+  const page = (state.editor ? state.edit.page : current()).map((r) => r.slice());
+  page[0] = headerRow({ entry: state.entry.padEnd(3, '-'), showing: state.showing, searching: state.searching });
+  renderer.draw(page, { flashOn: state.flashOn, reveal: state.reveal, cursor: state.editor ? { x: state.edit.x, y: state.edit.y } : null });
+  document.getElementById('status-live').textContent = state.live ? 'LIVE' : 'RECORDED';
+  document.getElementById('status-live').className = state.live ? 'pill live' : 'pill rec';
+  document.getElementById('status-sub').textContent = state.pages.length > 1 ? `${state.sub + 1}/${state.pages.length}${state.hold ? ' HOLD' : ''}` : (state.hold ? 'HOLD' : '');
+  state.fastext = pickFastext(current());
+  document.querySelectorAll('.fast').forEach((btn, i) => { btn.textContent = state.fastext[i]?.[0] || ''; });
+}
+
+let navId = 0;
+async function goTo(n, { animate = true } = {}) {
+  const id = ++navId;
+  state.input = null; state.error = '';
+  const from = state.showing;
+  state.entry = String(n);
+  state.searching = true;
+  tv.classList.remove('tune'); void tv.offsetWidth; tv.classList.add('tune');
+  const pending = resolvePage(n, feeds, { place: state.place });
+  if (animate && from !== n) {
+    for (const s of searchSequence(from, n, 10)) {
+      if (id !== navId) return;
+      state.showing = s; frame(); await sleep(45);
+    }
+  }
+  const res = await pending;
+  if (id !== navId) return; // a newer page request won
+  state.searching = false;
+  state.showing = n; state.pages = res.pages; state.sub = 0; state.live = res.live; state.link = res.link || null;
+  state.input = res.input || null; state.editor = !!res.editor; state.reveal = false;
+  state.fastext = pickFastext(res.pages[0]);
+  if (state.editor) openEditor(res.pages[0]);
+  history.replaceState(null, '', state.editor ? location.hash || '#' : `?p=${n}`);
+  frame();
+}
+
+function pickFastext(page) { return page?.links || FASTEXT.default; }
+function fastLink(i) { return (current().links || FASTEXT.default)[i]?.[1] ?? 100; }
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function digit(d) {
+  if (state.editor) return;
+  const r = pressDigit(state.typing, d);
+  state.typing = r.complete ? '' : r.entry;
+  state.entry = r.entry; frame();
+  if (r.complete) await goTo(r.target);
+}
+
+async function submitCity() {
+  const q = state.query.trim();
+  if (!q) return;
+  try {
+    state.place = await feeds.geocode(q);
+    feeds.clear();
+    state.query = '';
+    await goTo(400);
+  } catch (e) {
+    state.error = String(e.message || e);
+    state.pages = [cityPromptPage(state.query, state.error)]; frame();
+  }
+}
+
+// ---------- Editor ----------
+function openEditor(starter) {
+  let page = starter;
+  if (location.hash.length > 10) {
+    try { page = decodePageHash(location.hash); } catch { /* keep the starter page */ }
+  }
+  state.edit.page = page.map((r) => r.slice());
+  document.body.classList.add('editing');
+}
+function closeEditor() { document.body.classList.remove('editing'); }
+function editPut(code) {
+  const e = state.edit;
+  e.page[e.y][e.x] = code;
+  e.x = Math.min(COLS - 1, e.x + 1);
+  saveHash(); frame();
+}
+function saveHash() { history.replaceState(null, '', `?p=700#${encodePage(state.edit.page)}`); }
+function toggleSixel(x, y, sx, sy) {
+  const e = state.edit;
+  const code = e.page[y][x];
+  const bits = isMosaicGlyph(code) ? sixelBits(code) : [false, false, false, false, false, false];
+  const i = sy * 2 + sx;
+  bits[i] = !bits[i];
+  e.page[y][x] = sixelCode(bits);
+  saveHash(); frame();
+}
+
+// ---------- Input ----------
+document.addEventListener('keydown', async (ev) => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key;
+  if (state.input === 'city') {
+    if (k === 'Enter') { ev.preventDefault(); await submitCity(); return; }
+    if (k === 'Escape') { await goTo(400); return; }
+    if (k === 'Backspace') { state.query = state.query.slice(0, -1); }
+    else if (k.length === 1 && state.query.length < 30) state.query += k;
+    else return;
+    ev.preventDefault();
+    state.pages = [cityPromptPage(state.query, state.error)]; frame();
+    return;
+  }
+  if (state.editor) {
+    const e = state.edit;
+    if (k === 'Escape') { state.editor = false; closeEditor(); await goTo(100); return; }
+    if (k === 'ArrowLeft') e.x = Math.max(0, e.x - 1);
+    else if (k === 'ArrowRight') e.x = Math.min(COLS - 1, e.x + 1);
+    else if (k === 'ArrowUp') e.y = Math.max(1, e.y - 1);
+    else if (k === 'ArrowDown' || k === 'Enter') { e.y = Math.min(ROWS - 1, e.y + 1); if (k === 'Enter') e.x = 1; }
+    else if (k === 'Backspace') { e.x = Math.max(0, e.x - 1); e.page[e.y][e.x] = 0x20; saveHash(); }
+    else if (k.length === 1) { ev.preventDefault(); editPut(charToCode(k)); return; }
+    else return;
+    ev.preventDefault(); frame();
+    return;
+  }
+  if (/^\d$/.test(k)) return digit(k);
+  if (k === 'ArrowUp' || k === '+' || k === 'PageUp') return goTo(stepPage(state.showing, 1));
+  if (k === 'ArrowDown' || k === '-' || k === 'PageDown') return goTo(stepPage(state.showing, -1));
+  if (k === 'ArrowRight' && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; return frame(); }
+  if (k === 'ArrowLeft' && state.pages.length > 1) { state.sub = (state.sub - 1 + state.pages.length) % state.pages.length; return frame(); }
+  const fx = { r: 0, g: 1, y: 2, c: 3 }[k.toLowerCase()];
+  if (fx !== undefined) return goTo(fastLink(fx));
+  if (k === '?') { state.reveal = !state.reveal; return frame(); }
+  if (k.toLowerCase() === 'h') { state.hold = !state.hold; return frame(); }
+  if (k.toLowerCase() === 'i') return goTo(100);
+  if (k === 'Enter' && state.link) window.open(state.link, '_blank', 'noopener');
+});
+
+document.querySelectorAll('[data-digit]').forEach((b) => b.addEventListener('click', () => digit(b.dataset.digit)));
+document.querySelectorAll('.fast').forEach((b, i) => b.addEventListener('click', () => goTo(fastLink(i))));
+document.getElementById('btn-up').addEventListener('click', () => goTo(stepPage(state.showing, 1)));
+document.getElementById('btn-down').addEventListener('click', () => goTo(stepPage(state.showing, -1)));
+document.getElementById('btn-reveal').addEventListener('click', () => { state.reveal = !state.reveal; frame(); });
+document.getElementById('btn-hold').addEventListener('click', () => { state.hold = !state.hold; frame(); });
+document.getElementById('btn-index').addEventListener('click', () => goTo(100));
+
+// Editor toolbar: each button inserts a real spacing-attribute control code at the cursor.
+document.querySelectorAll('[data-code]').forEach((b) => b.addEventListener('click', () => {
+  if (!state.editor) return;
+  editPut(Number(b.dataset.code));
+}));
+document.getElementById('btn-paint').addEventListener('click', (ev) => {
+  state.edit.paint = !state.edit.paint;
+  ev.currentTarget.classList.toggle('on', state.edit.paint);
+});
+document.getElementById('btn-share').addEventListener('click', async () => {
+  saveHash();
+  const url = location.href;
+  try { await navigator.clipboard.writeText(url); toast('Link copied. It opens in edit.tf too.'); } catch { toast(url); }
+});
+document.getElementById('btn-clear').addEventListener('click', () => {
+  state.edit.page = blankPage(); saveHash(); frame();
+});
+canvas.addEventListener('click', (ev) => {
+  if (!state.editor) return;
+  const { x, y, sx, sy } = renderer.cellAt(ev.clientX, ev.clientY);
+  if (y === 0) return;
+  if (state.edit.paint) toggleSixel(x, y, sx, sy);
+  else { state.edit.x = x; state.edit.y = y; frame(); }
+});
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// Clocks: header second hand, flash at the SAA5050's ~1 Hz duty cycle, subpage carousel every 9 s.
+setInterval(() => { state.flashOn = !state.flashOn; frame(); }, 500);
+setInterval(() => {
+  if (!state.hold && !state.editor && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; frame(); }
+}, 9000);
+setInterval(() => { feeds.clear(); }, 5 * 60 * 1000); // refresh feeds every five minutes
+
+const start = Number(params.get('p')) || (location.hash.length > 10 ? 700 : 100);
+document.fonts.load('20px Bedstead').finally(() => goTo(start, { animate: false }));

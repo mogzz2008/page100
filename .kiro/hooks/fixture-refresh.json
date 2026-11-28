@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Keep fixtures honest",
+      "trigger": "PostFileSave",
+      "matcher": "src/data\\.js$",
+      "action": {
+        "type": "agent",
+        "prompt": "data.js changed. If an adapter's input shape changed, refresh the matching file in fixtures/ from the live keyless endpoint (trimmed, no personal data) and keep tests/data.test.js passing offline."
+      }
+    }
+  ]
+}
