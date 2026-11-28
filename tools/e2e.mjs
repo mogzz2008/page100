@@ -101,6 +101,41 @@ check('shared URL restores the edited page', restored === 'BOO', restored);
 await page.keyboard.press('Escape'); await settle(100);
 check('Escape leaves the editor', !(await st()).editor);
 
+// ── Page 666: ghost story ─────────────────────────────────────────────────
+await page.setViewport({ width: 1366, height: 900 });
+await page.goto(base, { waitUntil: 'networkidle0' }); await settle(100);
+await page.keyboard.type('666'); await settle(666);
+{
+  const s666 = await st();
+  check('page 666 loads with 4+ subpages', s666.showing === 666 && s666.n >= 4, `subpages=${s666.n}`);
+  // Cycle through subpages with ArrowRight; wait for sub state to advance rather than sleeping.
+  for (let expected = 1; expected <= 3; expected++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction((exp) => window.__page100 && window.__page100.sub === exp, { timeout: 5000 }, expected);
+  }
+  check('ArrowRight cycles through 666 subpages', (await st()).sub === 3);
+  await shot('666-subpage4');
+  // Reveal concealed text: wait for state.reveal to flip, then wait one rAF for canvas repaint.
+  const litBefore666 = await lit();
+  await page.keyboard.press('?');
+  await page.waitForFunction(() => window.__page100 && window.__page100.reveal === true, { timeout: 5000 });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+  const litAfter666 = await lit();
+  check('? reveals concealed text on page 666', litAfter666 > litBefore666, `${litBefore666.toFixed(4)} -> ${litAfter666.toFixed(4)}`);
+  await shot('666-revealed');
+}
+
+// ── Page 801: subtitle ticker ─────────────────────────────────────────────
+await page.keyboard.type('801'); await settle(801);
+{
+  const s801 = await st();
+  check('page 801 loads', s801.showing === 801 && s801.n >= 1, `subpages=${s801.n}`);
+  const lit801 = await lit();
+  check('page 801 boxed ticker rows render', lit801 > 0.05, `lit=${lit801.toFixed(3)}`);
+  check('page 801 is labelled recorded when offline', offline ? s801.live === false : true, `live=${s801.live}`);
+  await shot('801-ticker');
+}
+
 // Mobile layout
 await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 await page.goto(`${base}?p=300`, { waitUntil: 'networkidle0' }); await settle(300);

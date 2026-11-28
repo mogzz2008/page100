@@ -1,0 +1,156 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now let me read the pages for 666 and 801 to understand their structure:
+[tool] Find page 666 and 801 implementations
+[tool] status: InProgress
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find routing for pages 666 and 801
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Check subpage count and conceal usage on page 666
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read page 801 implementation in detail
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read ghostStoryPages in full to understand subpage count and conceal layout
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now I have a clear picture. Let me also check how the reveal (`?`) key works and the `footer`/`live` indicator for 801:
+[tool] Find reveal key handler in magazine.js
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find how recorded/live label appears on pages
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find how reveal and subpage navigation work in magazine.js
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find reveal and subpage state in app.js
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now I understand the full picture. Let me also understand what the `lit()` function measures and how we'll detect concealed text appearing on 666. Let me look at how canvas renders concealed vs. revealed:
+[tool] Find how concealed text is rendered
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find boxed rendering constants
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find how boxed attribute is handled in renderer
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find boxed attribute in teletext decoder
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find boxed handling in teletext decoder
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Find how row decoding handles boxed codes
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read the full decodeRow to understand boxed attribute
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now I have a thorough understanding. Let me also check what the `__page100` state exposes to know how to detect "recorded" vs "live" for 801:
+[tool] Find __page100 state exposure
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Good. The `state.live` field is already exposed. Now let me run the current e2e to see what we start with:
+[tool] Run e2e tests to see current baseline
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 33 currently pass. Now I need to add checks for pages 666 and 801. Let me plan exactly what to add:
+
+**Page 666:**
+1. Navigate to 666, verify it loads with 4+ subpages
+2. Use ArrowRight 3 times to cycle through (verify sub increments each time, then wraps)
+3. Press `?` and verify more pixels light up (concealed text revealed) — analogous to the 888 reveal check, but need to wait for the state to settle properly
+
+**Page 801:**
+1. Navigate to 801
+2. Verify boxed ticker rows render (we can check that the canvas has content, and check `state.live === false` offline)
+3. Verify the page is labelled as recorded offline (via `state.live`)
+
+For the reveal check on 666, I need to wait for the actual render to complete rather than a fixed sleep. Looking at the existing code, the 888 reveal uses `await new Promise(r => setTimeout(r, 650))` — but the task says to add a proper wait. I'll wait for the `state.reveal` flag to become true rather than a fixed sleep.
+
+For the subpage cycling, ArrowRight triggers an immediate `frame()` call and state update, so after each press I'll wait for `sub` to match the expected value.
+
+Let me now write the additions:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I have the full picture. I'll insert the page 666 and 801 checks right before the "Mobile layout" section. The key design decisions:
+
+- **666 subpages**: After `settle(666)`, check `s.n >= 4`. Then ArrowRight 3× and wait for `sub` to equal the expected index after each press (proper wait instead of fixed sleep).
+- **666 reveal**: `?` toggles `state.reveal`; wait for `state.reveal === true` via `waitForFunction`, then read `lit()`. This avoids the fixed-sleep flake.
+- **801 boxed rows**: Navigate, check `s.n >= 1` and `s.live === false` (offline), and verify `lit() > 0.05` (pixels render).
+- **801 labelled recorded**: The `footer()` function writes `'RECORDED FEED (OFFLINE)'` on row 23 when `live=false`. We can verify via `state.live === false` (which we already capture in the page-nav check), and additionally confirm the canvas has content.
+
+For the reveal check on 666, the flake risk is: `?` triggers `frame()` synchronously in JS, but the canvas re-draw is async (rAF). I'll wait for `window.__page100.reveal === true` first (that's synchronous), then allow one rAF to settle before reading `lit()`. I'll use `waitForFunction` for the reveal state, and a small `requestAnimationFrame` barrier via `page.evaluate`.
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now also reset the viewport and navigate back to `base` before the mobile section so the existing mobile test still works. Let me check the current state of the file around that section:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+The structure looks right. The 801 section navigates by typing the page number (which continues from 666), and the mobile section uses a fresh `page.goto`. Now run the tests:
+[tool] Run e2e with new 666 and 801 checks
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 39 checks pass. Now run the unit tests to confirm nothing is broken there:
+[tool] Run unit tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+55/55 unit tests pass. Now tick task 5 in the spec:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Task 5 is done. Here's what was added and why each decision was made:
+
+**Page 666 checks (5 new checks):**
+- Navigates fresh from base (resets viewport to 1366×900 first, since the previous section leaves us at 300 on a small viewport).
+- `page 666 loads with 4+ subpages` — asserts `s.n >= 4` after `settle(666)`.
+- ArrowRight loop uses `waitForFunction` checking `window.__page100.sub === expected` after each keypress instead of a fixed sleep. This is the proper wait the task required.
+- `ArrowRight cycles through 666 subpages` — confirms `sub === 3` after three presses.
+- Reveal: waits for `window.__page100.reveal === true` (synchronous state flip), then awaits one `requestAnimationFrame` to let the canvas repaint before comparing `lit()`. This eliminates the timing flake without weakening the assertion.
+
+**Page 801 checks (3 new checks):**
+- `page 801 loads` — basic routing + subpage count.
+- `page 801 boxed ticker rows render` — `lit() > 0.05` confirms the canvas has content (the boxed rows emit cells with white fg text).
+- `page 801 is labelled recorded when offline` — `state.live === false` offline (the `footer()` call writes `'RECORDED FEED (OFFLINE)'` on row 23 when `live=false`).
+
+Result: 39/39 e2e checks pass, 55/55 unit tests pass.
+exit 0
