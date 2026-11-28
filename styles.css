@@ -43,8 +43,11 @@ html, body { margin: 0; min-height: 100%; background: radial-gradient(1400px 800
 .fastrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
 .fast { font-size: 10px !important; padding: 12px 0 !important; color: #000 !important; min-height: 40px; }
 .fast.red { background: var(--red) !important; } .fast.green { background: var(--grn) !important; } .fast.yellow { background: var(--yel) !important; } .fast.cyan { background: var(--cy) !important; }
-.toolbar { display: none; gap: 8px; border-top: 1px dashed #4a4258; padding-top: 12px; }
-.editing .toolbar { display: grid; }
+/* The editor palette slides open (and the keypad above it eases up as the remote grows) instead of snapping in. */
+.toolbar { display: grid; gap: 8px; border-top: 1px dashed #4a4258; padding-top: 0; margin-top: -14px; max-height: 0; opacity: 0; overflow: hidden; visibility: hidden;
+  transition: max-height .25s cubic-bezier(.4, 0, .2, 1), opacity .25s ease-out, padding-top .25s cubic-bezier(.4, 0, .2, 1), margin-top .25s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .25s; }
+.editing .toolbar { max-height: 260px; opacity: 1; padding-top: 12px; margin-top: 0; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .toolbar, .editing .toolbar { transition: none; } }
 .toolbar p { margin: 0; font-size: 11px; color: var(--mag); letter-spacing: 1px; }
 .swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .swatches .sw { padding: 0 !important; height: 24px; border-radius: 6px; }
