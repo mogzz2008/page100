@@ -108,6 +108,14 @@ const overflow = await page.evaluate(() => document.documentElement.scrollWidth 
 check('no horizontal overflow on a phone', !overflow);
 await shot('mobile-300');
 
+const snd0 = await page.evaluate(() => ({ on: window.__page100sound.enabled, pressed: document.getElementById('btn-sound').getAttribute('aria-pressed') }));
+check('sound is off by default', snd0.on === false && snd0.pressed === 'false');
+await page.click('#btn-sound');
+await page.keyboard.type('101'); await settle(101);
+const snd1 = await page.evaluate(() => ({ on: window.__page100sound.enabled, played: window.__page100sound.played.slice() }));
+check('sound toggle turns audio on and the page-found chime plays', snd1.on && snd1.played.includes('found'), snd1.played.slice(-3).join(','));
+await page.click('#btn-sound');
+check('sound toggles back off', (await page.evaluate(() => window.__page100sound.enabled)) === false);
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`\n${pass}/${pass + fail} checks passed${offline ? ' (offline)' : ''}`);
 await browser.close(); server.close();

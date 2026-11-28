@@ -23,6 +23,10 @@ html, body { margin: 0; min-height: 100%; background: radial-gradient(1400px 800
 .chin .model { margin-left: auto; letter-spacing: 2px; }
 .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; }
 .pill:empty { display: none; }
+.pill.snd { cursor: pointer; background: transparent; color: #9b93b2; border: 1px solid #4a4258; font: inherit; font-size: 12px; transition: transform .15s, color .2s, border-color .2s, box-shadow .2s; }
+.pill.snd:hover { transform: translateY(-1px); color: var(--cy); }
+.pill.snd:active { transform: scale(.94); }
+.pill.snd[aria-pressed="true"] { color: var(--mag); border-color: var(--mag); box-shadow: 0 0 12px rgba(255,31,255,.35); }
 .pill.live { background: rgba(34,255,34,.12); color: var(--grn); border: 1px solid rgba(34,255,34,.45); box-shadow: 0 0 14px rgba(34,255,34,.25); }
 .pill.live::before { content: '● '; animation: blink 1s steps(2) infinite; }
 .pill.rec { background: rgba(255,255,31,.12); color: var(--yel); border: 1px solid rgba(255,255,31,.45); }

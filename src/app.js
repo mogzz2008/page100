@@ -5,12 +5,15 @@ import { headerRow, pressDigit, stepPage, searchSequence, resolvePage } from './
 import { FASTEXT, cityPromptPage } from './pages.js';
 import { C, COLS, ROWS, sixelBits, sixelCode, isMosaicGlyph, charToCode, blankPage } from './teletext.js';
 import { encodePage, decodePageHash } from './hash.js';
+import { createSound } from './sound.js';
 
 const canvas = document.getElementById('screen');
 const tv = document.getElementById('tv');
 const renderer = createRenderer(canvas, { scale: 2 });
 const feeds = makeFeeds({ fixtureBase: './fixtures/' });
 const params = new URLSearchParams(location.search);
+const sound = createSound();
+window.__page100sound = sound; // exposed for the end-to-end checks
 
 const state = {
   showing: 100, entry: '100', typing: '', pages: [], sub: 0, live: true, hold: false, reveal: false,
@@ -45,7 +48,7 @@ async function goTo(n, { animate = true } = {}) {
   if (animate && from !== n) {
     for (const s of searchSequence(from, n, 10)) {
       if (id !== navId) return;
-      state.showing = s; frame(); await sleep(45);
+      state.showing = s; sound.play('tick'); frame(); await sleep(45);
     }
   }
   const res = await pending;
@@ -54,6 +57,7 @@ async function goTo(n, { animate = true } = {}) {
   state.showing = n; state.pages = res.pages; state.sub = 0; state.live = res.live; state.link = res.link || null;
   state.input = res.input || null; state.editor = !!res.editor; state.reveal = false;
   state.fastext = pickFastext(res.pages[0]);
+  if (from !== n || !animate) sound.play('found');
   if (state.editor) openEditor(res.pages[0]);
   history.replaceState(null, '', state.editor ? location.hash || '#' : `?p=${n}`);
   frame();
@@ -66,6 +70,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function digit(d) {
   if (state.editor) return;
+  sound.play('click');
   const r = pressDigit(state.typing, d);
   state.typing = r.complete ? '' : r.entry;
   state.entry = r.entry; frame();
@@ -212,3 +217,11 @@ setInterval(() => { feeds.clear(); }, 5 * 60 * 1000); // refresh feeds every fiv
 
 const start = Number(params.get('p')) || (location.hash.length > 10 ? 700 : 100);
 document.fonts.load('20px Bedstead').finally(() => goTo(start, { animate: false }));
+
+const sndBtn = document.getElementById('btn-sound');
+sndBtn.addEventListener('click', () => {
+  const on = sound.toggle();
+  sndBtn.setAttribute('aria-pressed', String(on));
+  sndBtn.textContent = on ? '♪ SOUND ON' : '♪ SOUND OFF';
+  if (on) sound.play('found');
+});
