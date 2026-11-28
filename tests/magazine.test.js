@@ -48,7 +48,7 @@ test('header row is exactly 40 cells and shows page + clock', () => {
 });
 
 test('routing resolves every advertised page offline', async () => {
-  for (const n of [100, 101, 102, 110, 300, 301, 309, 310, 311, 312, 400, 401, 500, 600, 700, 888]) {
+  for (const n of [100, 101, 102, 110, 300, 301, 309, 310, 311, 312, 400, 401, 500, 600, 700, 801, 888]) {
     const r = await resolvePage(n, offline, { now: new Date('2026-11-27T12:00:00') });
     assert.ok(r.pages.length >= 1, `page ${n}`);
     assert.ok(!r.missing, `page ${n} should exist`);
@@ -58,6 +58,16 @@ test('routing resolves every advertised page offline', async () => {
   assert.equal((await resolvePage(700, offline)).editor, true);
   assert.equal((await resolvePage(401, offline)).input, 'city');
   assert.match((await resolvePage(102, offline)).link, /news\.ycombinator\.com\/item\?id=\d+/);
+});
+
+test('page 801 resolves to 1 page, falls back to recorded feed offline', async () => {
+  const r = await resolvePage(801, offline, { now: new Date('2026-11-27T12:00:00') });
+  assert.ok(!r.missing, '801 should exist');
+  assert.equal(r.pages.length, 1, '801 is one page');
+  assert.equal(r.pages[0].length, 25, '25 rows');
+  assert.ok(r.pages[0].every((row) => row.length === 40), 'each row 40 cells');
+  // offline feed always falls back to fixture, so live is false
+  assert.equal(r.live, false, '801 is recorded feed offline');
 });
 
 test('page 666 resolves to 4 or more subpages', async () => {

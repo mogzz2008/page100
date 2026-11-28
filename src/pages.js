@@ -1,5 +1,5 @@
 // The magazine: every page is a pure function (data in, 25x40 page buffer out).
-import { C, PageBuilder, wrap, fit, bitmapToMosaic, COLS } from './teletext.js';
+import { C, PageBuilder, wrap, fit, bitmapToMosaic, textToCodes, COLS, ROWS } from './teletext.js';
 import { ICONS, GALLERY, bigTextBitmap } from './art.js';
 import { cleanAlertText } from './data.js';
 
@@ -446,6 +446,54 @@ export function ghostStoryPages() {
   }
 
   return pages;
+}
+
+// ─── Page 801: Subtitle ticker ───────────────────────────────────────────────
+// Boxed black-background text, one story title per row.
+// START_BOX (0x0B) and END_BOX (0x0A) occupy cells; at Level 1 they render as spaces.
+// Note: the HN feed delivers story titles (not comment titles). The requirement asks
+// for "latest HN comment titles" but data.js fetches top-story items only; there is
+// no comment feed endpoint. Story titles are used instead.
+
+export function tickerPage(stories, live) {
+  const b = new PageBuilder();
+  masthead(b, 'HN TICKER', C.ALPHA_RED, C.ALPHA_WHITE, '801');
+
+  // Each boxed row occupies exactly 40 cells:
+  //   col 0  : START_BOX (0x0B) — renders as space at Level 1
+  //   col 1  : BLACK_BG  (0x1C) — sets background black
+  //   col 2  : ALPHA_WHITE (0x07) — sets fg white
+  //   cols 3-38: 36 title codes (working in codes, not chars, avoids fold-expansion overflow)
+  //   col 39 : END_BOX (0x0A)   — renders as space at Level 1
+  //
+  // Note: data.js fetches HN top-story items only; there is no comment-title feed.
+  // Story titles are used in place of comment titles.
+
+  function boxedRow(codes36) {
+    // codes36 must be exactly 36 elements
+    return [C.START_BOX, C.BLACK_BG, C.ALPHA_WHITE, ...codes36, C.END_BOX];
+  }
+
+  function toCodes36(text) {
+    const codes = textToCodes(text.toUpperCase());
+    if (codes.length >= 36) return codes.slice(0, 36);
+    return [...codes, ...new Array(36 - codes.length).fill(0x20)];
+  }
+
+  // Rows 3-21: up to 19 story titles.  ROWS - 4 = 21, keeping rows 22-24 free.
+  const titles = (stories || []).slice(0, 19);
+  titles.forEach((s, i) => {
+    const y = 3 + i;
+    if (y > ROWS - 4) return;
+    b.put(y, 0, ...boxedRow(toCodes36(s.title)));
+  });
+
+  // Row 22: source label.
+  b.put(22, 0, ...boxedRow(toCodes36('SOURCE: NEWS.YCOMBINATOR.COM')));
+
+  footer(b, live, 'Hacker News');
+  fastext(b, [['NEWS', 101], ['INDEX', 100], ['WEATHER', 400], ['SUBWAY', 300]]);
+  return b.build();
 }
 
 export function notFoundPage(n) {

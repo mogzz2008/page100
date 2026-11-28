@@ -22,6 +22,7 @@ test('every page in the magazine is a valid 40x25 buffer', () => {
     ...P.elevatorPages(elevatorOutages(fx('elevators.json')), false), ...P.elevatorPages([], true),
     P.weatherPage(weatherSummary(fx('weather.json')), true), P.cityPromptPage('Lon', 'No place'),
     ...P.historyPages(onThisDay(fx('onthisday.json')), true), ...P.galleryPages(), P.aboutPage(), P.notFoundPage(555), P.editorStarterPage(),
+    P.tickerPage(stories, true), P.tickerPage(stories, false), P.tickerPage([], true),
   ];
   all.forEach(valid);
   assert.ok(all.length > 20);
@@ -98,4 +99,51 @@ test('ghost story page 666 uses flash, conceal, separated and hold mosaics', () 
   assert.ok(decoded.some((c) => c.conceal),    'decoded cell with conceal flag');
   assert.ok(decoded.some((c) => c.separated),  'decoded cell with separated flag');
   assert.ok(decoded.some((c) => c.heldGlyph),  'decoded cell showing held mosaic glyph');
+});
+
+test('page 801 ticker: valid buffer, boxed rows, row 0 blank, 4 fastext links', () => {
+  const stories = hnStories(fx('hn.json'));
+  const page = P.tickerPage(stories, true);
+  valid(page);
+
+  // Row 0 must be untouched (reserved for header)
+  assert.ok(page[0].every((c) => c === 0x20), 'row 0 must be blank');
+
+  // Fastext row 24
+  assert.ok(Array.isArray(page.links) && page.links.length === 4, '4 fastext links');
+  assert.deepEqual(page.links.map((l) => l[1]), [101, 100, 400, 300]);
+
+  // Boxed rows: col 0 = START_BOX (0x0B), col 39 = END_BOX (0x0A)
+  const flat = page.flat();
+  assert.ok(flat.includes(C.START_BOX), 'START_BOX present');
+  assert.ok(flat.includes(C.END_BOX),   'END_BOX present');
+  for (let y = 3; y <= 22; y++) {
+    if (page[y][0] === C.START_BOX) {
+      assert.equal(page[y][39], C.END_BOX, `row ${y} must end with END_BOX`);
+    }
+  }
+
+  // Rows 23 and 24 must not be boxed (footer and fastext)
+  assert.notEqual(page[23][0], C.START_BOX, 'row 23 must not be a boxed row');
+  assert.notEqual(page[24][0], C.START_BOX, 'row 24 must not be a boxed row');
+});
+
+test('page 801 ticker: fold-expansion titles still fit in 40 columns', () => {
+  // Titles with ellipsis (…) fold to '...' — 3 codes from 1 char.
+  // The boxed row must still be exactly 40 cells with END_BOX at col 39.
+  const tricky = [
+    { title: 'A\u2026B\u2026C\u2026D\u2026E\u2026F\u2026G\u2026H\u2026I\u2026J\u2026K\u2026L\u2026', score: 1, by: 'x', descendants: 0, url: 'https://x.com/' },
+  ];
+  const page = P.tickerPage(tricky, false);
+  valid(page);
+  assert.equal(page[3][0],  C.START_BOX, 'col 0 START_BOX');
+  assert.equal(page[3][39], C.END_BOX,   'col 39 END_BOX');
+  assert.equal(page[3].length, 40,        'row still 40 cells');
+});
+
+test('page 801 ticker: empty stories list produces a valid page', () => {
+  const page = P.tickerPage([], true);
+  valid(page);
+  assert.ok(page[0].every((c) => c === 0x20), 'row 0 blank with empty stories');
+  assert.ok(Array.isArray(page.links) && page.links.length === 4, 'fastext links with empty stories');
 });
