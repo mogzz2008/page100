@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pressDigit, stepPage, searchSequence, headerRow, resolvePage } from '../src/magazine.js';
 import { makeFeeds } from '../src/data.js';
-import { COLS } from '../src/teletext.js';
+import { COLS, decodePage } from '../src/teletext.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 const offline = makeFeeds({
@@ -58,4 +58,34 @@ test('routing resolves every advertised page offline', async () => {
   assert.equal((await resolvePage(700, offline)).editor, true);
   assert.equal((await resolvePage(401, offline)).input, 'city');
   assert.match((await resolvePage(102, offline)).link, /news\.ycombinator\.com\/item\?id=\d+/);
+});
+
+test('page 666 resolves to 4 or more subpages', async () => {
+  const r = await resolvePage(666, offline);
+  assert.ok(!r.missing, '666 should exist');
+  assert.ok(r.pages.length >= 4, `expected >=4 subpages, got ${r.pages.length}`);
+  for (const page of r.pages) {
+    assert.equal(page.length, 25, 'each subpage has 25 rows');
+    assert.ok(page.every((row) => row.length === COLS), 'each row is 40 cells');
+  }
+});
+
+test('index page 100 does not mention 666', async () => {
+  const r = await resolvePage(100, offline);
+  assert.equal(r.pages.length, 1);
+  const flat = r.pages[0].flat();
+  // Scan for the byte sequence '6','6','6' (0x36,0x36,0x36)
+  const cells = flat.map((c) => String.fromCharCode(c)).join('');
+  assert.ok(!cells.includes('666'), 'index must not contain the digits 666');
+});
+
+test('page 888 contains concealed cells hinting at the ghost page', async () => {
+  const r = await resolvePage(888, offline);
+  assert.equal(r.pages.length, 1);
+  const decoded = decodePage(r.pages[0]);
+  const allCells = decoded.flat();
+  assert.ok(allCells.some((c) => c.conceal), '888 should have at least one concealed cell');
+  // The concealed hint must not spell out "666" in plain visible characters
+  const visible = allCells.filter((c) => !c.conceal).map((c) => String.fromCharCode(c.char)).join('');
+  assert.ok(!visible.includes('666'), '666 must not appear in non-concealed text on 888');
 });

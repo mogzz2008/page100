@@ -289,6 +289,7 @@ export function aboutPage() {
   text.forEach(([c, t], i) => b.put(4 + i, 0, c, t));
   b.put(20, 0, C.ALPHA_RED, C.CONCEAL, 'You found the hidden line. Boo!');
   b.put(21, 0, C.ALPHA_WHITE, 'Press ? to reveal concealed text.');
+  b.put(22, 0, C.ALPHA_MAGENTA, C.CONCEAL, 'THE SIGNAL: SIX-SIX-SIX. DARE YOU?');
   fastext(b, FASTEXT.default);
   return b.build();
 }

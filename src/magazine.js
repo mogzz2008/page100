@@ -77,6 +77,7 @@ export async function resolvePage(n, feeds, { now = new Date(), place } = {}) {
   if (n === 401) return { pages: [P.cityPromptPage('')], live: true, input: 'city' };
   if (n === 500) { const r = await feeds.history(now); return { pages: P.historyPages(r.data, r.live, now), live: r.live }; }
   if (n === 600) return { pages: P.galleryPages(), live: true };
+  if (n === 666) return { pages: P.ghostStoryPages(), live: true };
   if (n === 700) return { pages: [P.editorStarterPage()], live: true, editor: true };
   if (n === 888) return { pages: [P.aboutPage()], live: true };
   return { pages: [P.notFoundPage(n)], live: true, missing: true };
