@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../src/pages.js';
 import { activeAlerts, lineStatus, elevatorOutages, weatherSummary, hnStories, onThisDay } from '../src/data.js';
-import { decodePage, COLS, ROWS } from '../src/teletext.js';
+import { decodePage, COLS, ROWS, C } from '../src/teletext.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 const text = (page, y) => page[y].map((c) => (c >= 0x20 ? String.fromCharCode(c) : ' ')).join('');
@@ -68,4 +68,34 @@ test('about page hides a concealed line until reveal', () => {
 test('shortDate formats MTA timestamps', () => {
   assert.equal(P.shortDate('12/17/2026 06:00:00 AM'), '17 DEC 06:00am');
   assert.equal(P.shortDate(''), 'TBC');
+});
+
+test('ghost story page 666 returns 4 valid subpages', () => {
+  const pages = P.ghostStoryPages();
+  assert.ok(pages.length >= 4, 'at least 4 subpages');
+  pages.forEach((p, i) => {
+    valid(p);
+    // row 0 is reserved for the header — the builder must leave it blank
+    assert.ok(p[0].every((c) => c === 0x20), `subpage ${i} row 0 must be blank`);
+    // row 24 is Fastext — links must be attached
+    assert.ok(Array.isArray(p.links) && p.links.length === 4, `subpage ${i} must have 4 fastext links`);
+  });
+});
+
+test('ghost story page 666 uses flash, conceal, separated and hold mosaics', () => {
+  const pages = P.ghostStoryPages();
+  const rawCodes = pages.flatMap((p) => p.flat());
+  const decoded  = pages.flatMap((p) => decodePage(p).flat());
+
+  // Raw control codes must appear somewhere across the four subpages
+  assert.ok(rawCodes.includes(C.FLASH),     'FLASH control code present');
+  assert.ok(rawCodes.includes(C.CONCEAL),   'CONCEAL control code present');
+  assert.ok(rawCodes.includes(C.SEPARATED), 'SEPARATED control code present');
+  assert.ok(rawCodes.includes(C.HOLD),      'HOLD control code present');
+
+  // Decoder must surface the attributes on rendered cells
+  assert.ok(decoded.some((c) => c.flash),      'decoded cell with flash flag');
+  assert.ok(decoded.some((c) => c.conceal),    'decoded cell with conceal flag');
+  assert.ok(decoded.some((c) => c.separated),  'decoded cell with separated flag');
+  assert.ok(decoded.some((c) => c.heldGlyph),  'decoded cell showing held mosaic glyph');
 });

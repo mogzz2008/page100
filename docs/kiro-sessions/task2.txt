@@ -1,0 +1,111 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] List spec files for phase2
+[tool] status: InProgress
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I have a thorough picture of the codebase. Let me design and implement page 666.
+
+The ghost story will have 4 subpages:
+1. Title/intro — double height title, flashing warning, atmospheric mosaics (separated mosaic borders)
+2. The story begins — text with hold mosaics (ghostly figure held across cells)
+3. The final transmission — flash on key words, conceal for the secret message
+4. Epilogue/reveal — more conceal, the secret revealed with `?`
+
+Each subpage must demonstrate: **flash** (`C.FLASH`), **conceal** (`C.CONCEAL`), **separated mosaics** (`C.SEPARATED`), and **hold mosaics** (`C.HOLD`).
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Let me run the tests first to see where things stand.
+[tool] Run unit tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 46 tests pass. Now let me check the page 666 builders carefully against the rules — row 0 free for header, row 24 for Fastext, nothing outside 0–39/0–24 — and add the required test.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+The layout checks out. Now let me verify the column overflow concern on a few key rows. The ghostBorderRow returns 20 sixels, but each `put` starts with 2 control codes (`C.SEPARATED` + `C.MOS_*`) before those 20 bytes = 22 cells total — well within 40. The row-24 check: `fastext()` is called on row 24 by writing to `b.links` and `b.put(24, ...)`. Let me confirm `fastext` writes row 24 (not beyond):
+[tool] Validate ghost story page buffers programmatically
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 4 subpages are valid 25×40 buffers with links set. Now let me verify the control codes are actually present in the page data as expected, then write the test:
+[tool] Confirm all four control code types are present in page data
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All four attribute kinds are present and decode correctly. Now add the tests:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+The second new test uses a top-level `await` inside a `test()` callback — `node:test` supports async tests, but I need to make it properly async:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Actually, `teletext.js` is already imported at the top of the test file — no need for a dynamic import. Let me clean that up:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run all unit tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run all unit tests
+`C` is imported as part of `decodePage, COLS, ROWS` from teletext, but it's not in that import. Let me check the import line and fix it:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run all unit tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+48/48 pass. Now tick task 2 in tasks.md:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+48/48 tests pass. Here's what was done:
+
+**`src/pages.js` — `ghostStoryPages()`**  
+Four subpages, each a pure `PageBuilder` with `fastext()` on row 24 and row 0 left blank:
+
+| Subpage | Title | Attributes used |
+|---|---|---|
+| 1 — The Signal | `* * * PAGE 666 * * *` | `FLASH` on the double-height title; `SEPARATED` mosaic borders; `CONCEAL` on "BOO!" |
+| 2 — The Final Transmission | `THE FINAL TRANSMISSION` | `HOLD` mosaics for the ghostly figure; `SEPARATED` divider; `FLASH` on "SIGNAL LOST"; `CONCEAL` on Graham's last words |
+| 3 — The Ghost in the Machine | `THE GHOST IN THE MACHINE` | `SEPARATED` scanline border; `FLASH` warning; `HOLD` mosaic static bar; `CONCEAL` on the hidden admission |
+| 4 — The Reckoning | `THE RECKONING` | `SEPARATED` footer; `FLASH` on the kicker; `HOLD` checkerboard tribute bar; `CONCEAL` on the final message |
+
+**`tests/pages.test.js` — two new tests**  
+- `ghost story page 666 returns 4 valid subpages` — counts subpages, runs `valid()` on each, checks row 0 is blank and row 24 carries 4 fastext links.  
+- `ghost story page 666 uses flash, conceal, separated and hold mosaics` — asserts all four control codes appear in the raw buffers and that `decodePage` surfaces all four decoded flags.
+exit 0

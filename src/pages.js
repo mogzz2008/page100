@@ -293,6 +293,160 @@ export function aboutPage() {
   return b.build();
 }
 
+// ─── Page 666: Kiroween ghost story ─────────────────────────────────────────
+// Four subpages tell the story of the last teletext engineer.
+// Every Level 1 fancy attribute gets used: flash, conceal, separated mosaics,
+// hold mosaics, double height, and colour cycling.
+
+/** Mosaic border row: separated style so blocks have gaps (like old scanlines). */
+function ghostBorderRow() {
+  // 0x7f = full block; we'll use separated mosaic mode so the blocks have gaps
+  const cells = [];
+  for (let x = 0; x < 20; x++) cells.push(0x7f); // 20 full-block sixels
+  return cells;
+}
+
+export function ghostStoryPages() {
+  const pages = [];
+
+  // ── Subpage 1: THE SIGNAL ─────────────────────────────────────────────────
+  {
+    const b = new PageBuilder();
+    // Row 1-2: double-height title on black
+    b.put(1, 0, C.ALPHA_RED, C.FLASH, C.DOUBLE_HEIGHT, C.ALPHA_WHITE, '    * * * PAGE 666 * * *    ');
+    b.put(2, 0, C.ALPHA_RED); // row 2 is hidden by double-height on row 1
+    // Row 3: separated mosaic border in magenta
+    b.put(3, 0, C.SEPARATED, C.MOS_MAGENTA, ghostBorderRow(), C.ALPHA_WHITE);
+    // Row 4: subtitle
+    b.put(4, 0, C.ALPHA_YELLOW, '     THE LAST ENGINEER      ');
+    // Row 5: separated mosaic border
+    b.put(5, 0, C.SEPARATED, C.MOS_MAGENTA, ghostBorderRow(), C.ALPHA_WHITE);
+    // Gap row 6 blank
+    // Rows 7-14: the opening
+    const lines = [
+      [C.ALPHA_WHITE, '31 OCTOBER 2012. 11:57 PM.'],
+      [C.ALPHA_CYAN,  'The engineering suite at Crystal Palace'],
+      [C.ALPHA_CYAN,  'transmitter is cold and dark.'],
+      [C.ALPHA_WHITE, ''],
+      [C.ALPHA_CYAN,  'Everyone else has gone home.'],
+      [C.ALPHA_WHITE, ''],
+      [C.ALPHA_YELLOW,'Only Graham remains.'],
+      [C.ALPHA_WHITE, ''],
+      [C.ALPHA_CYAN,  'He has been here since 1974.'],
+      [C.ALPHA_CYAN,  'He built the first decoder himself.'],
+      [C.ALPHA_WHITE, ''],
+      [C.ALPHA_YELLOW, 'At midnight, it all ends.'],
+    ];
+    lines.forEach(([col, txt], i) => { if (txt !== undefined) b.put(7 + i, 0, col, txt); });
+    // Row 20: flashing warning
+    b.put(20, 0, C.ALPHA_RED, C.FLASH, '>>> PRESS RED TO CONTINUE <<<');
+    // Row 22: conceal teaser
+    b.put(22, 0, C.ALPHA_CYAN, 'He is not alone. Press ? to see.');
+    b.put(22, 34, C.ALPHA_WHITE, C.CONCEAL, 'BOO!');
+    fastext(b, [['NEXT', 666], ['INDEX', 100], ['ABOUT', 888], ['INDEX', 100]]);
+    pages.push(b.build());
+  }
+
+  // ── Subpage 2: THE TRANSMISSION ──────────────────────────────────────────
+  {
+    const b = new PageBuilder();
+    // Double-height chapter heading
+    b.put(1, 0, C.ALPHA_MAGENTA, C.DOUBLE_HEIGHT, '  THE FINAL TRANSMISSION  ');
+    b.put(2, 0, C.ALPHA_MAGENTA);
+    // Separated mosaic divider
+    b.put(3, 0, C.SEPARATED, C.MOS_CYAN, ghostBorderRow(), C.ALPHA_WHITE);
+
+    // A ghostly figure drawn with hold mosaics: the held block lingers in the
+    // attribute cell so the silhouette bleeds to the left into blank slots.
+    // We set HOLD, then emit two sixels per row; the control cells between
+    // them are filled with the last held glyph by the decoder.
+    const figureColor = C.MOS_WHITE;
+    // head row: two lit cells then hold through the gap
+    b.put(5, 0, C.HOLD, figureColor, 0x73, 0x20, 0x20, C.RELEASE); // head
+    b.put(6, 0, C.HOLD, figureColor, 0x7f, 0x7f, 0x7f, C.RELEASE); // body top
+    b.put(7, 0, C.HOLD, figureColor, 0x5b, 0x7f, 0x5d, C.RELEASE); // arms out
+    b.put(8, 0, C.HOLD, figureColor, 0x20, 0x7f, 0x20, C.RELEASE); // body mid
+    b.put(9, 0, C.HOLD, figureColor, 0x44, 0x20, 0x44, C.RELEASE); // legs
+
+    b.put(5, 6, C.ALPHA_CYAN, 'GRAHAM TYPES HIS LAST PAGE.');
+    b.put(7, 6, C.ALPHA_WHITE, 'The terminal hums. The clock');
+    b.put(8, 6, C.ALPHA_WHITE, 'ticks toward midnight.');
+    b.put(10, 6, C.ALPHA_YELLOW, 'He types: I WAS HERE.');
+    b.put(12, 0, C.ALPHA_WHITE, 'The mux takes it. For 3 seconds');
+    b.put(13, 0, C.ALPHA_WHITE, 'page 666 appears on every TV');
+    b.put(14, 0, C.ALPHA_WHITE, 'still tuned to the service.');
+    b.put(16, 0, C.ALPHA_CYAN, 'Three million blank screens.');
+    b.put(17, 0, C.ALPHA_CYAN, 'Three million people watching.');
+    b.put(19, 0, C.ALPHA_RED, C.FLASH, 'SIGNAL LOST AT 00:00:00');
+    // Conceal: the secret message Graham encoded
+    b.put(21, 0, C.ALPHA_WHITE, 'His last keystrokes: ', C.ALPHA_YELLOW, C.CONCEAL, 'LOVE TO ALL');
+    b.put(22, 0, C.ALPHA_CYAN, '(press ? to decode the signal)');
+    fastext(b, [['NEXT', 666], ['INDEX', 100], ['ABOUT', 888], ['INDEX', 100]]);
+    pages.push(b.build());
+  }
+
+  // ── Subpage 3: THE GHOST IN THE MACHINE ──────────────────────────────────
+  {
+    const b = new PageBuilder();
+    b.put(1, 0, C.ALPHA_YELLOW, C.DOUBLE_HEIGHT, ' THE GHOST IN THE MACHINE ');
+    b.put(2, 0, C.ALPHA_YELLOW);
+    // Separated mosaics: a haunted TV scanline pattern
+    b.put(3, 0, C.SEPARATED, C.MOS_RED, ghostBorderRow(), C.ALPHA_WHITE);
+
+    b.put(5, 0,  C.ALPHA_WHITE, 'The transmitter was decommissioned.');
+    b.put(6, 0,  C.ALPHA_WHITE, 'The racks were stripped.');
+    b.put(7, 0,  C.ALPHA_WHITE, 'The building was sold.');
+    b.put(9, 0,  C.ALPHA_CYAN,  'But the page never went away.');
+    b.put(11, 0, C.ALPHA_WHITE, 'On old CRT sets, still plugged in,');
+    b.put(12, 0, C.ALPHA_WHITE, 'still tuned to 4,  something stirs');
+    b.put(13, 0, C.ALPHA_WHITE, 'at the edge of the signal noise.');
+    b.put(15, 0, C.ALPHA_YELLOW, 'Engineers call it a ghost page.');
+    b.put(16, 0, C.ALPHA_CYAN,  'A residual transmission.');
+    b.put(17, 0, C.ALPHA_CYAN,  'A six-bit echo in the VBI.');
+    // Flash the warning
+    b.put(19, 0, C.ALPHA_RED, C.FLASH, 'DO NOT ADJUST YOUR TELEVISION');
+    // Hold mosaic: flickering static bar using held blocks
+    b.put(20, 0, C.HOLD, C.MOS_WHITE, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, C.RELEASE,
+                 C.ALPHA_WHITE, '       STATIC       ');
+    // Concealed sub-row
+    b.put(22, 0, C.ALPHA_MAGENTA, C.CONCEAL, 'PAGE 666 WAS NEVER OFFICIALLY MADE');
+    b.put(23, 0, C.ALPHA_WHITE, 'Press ? to read what they hid.');
+    fastext(b, [['NEXT', 666], ['INDEX', 100], ['ABOUT', 888], ['INDEX', 100]]);
+    pages.push(b.build());
+  }
+
+  // ── Subpage 4: THE RECKONING ──────────────────────────────────────────────
+  {
+    const b = new PageBuilder();
+    b.put(1, 0, C.ALPHA_CYAN, C.DOUBLE_HEIGHT, '      THE RECKONING       ');
+    b.put(2, 0, C.ALPHA_CYAN);
+    // Separated mosaic footer bar
+    b.put(3, 0, C.SEPARATED, C.MOS_GREEN, ghostBorderRow(), C.ALPHA_WHITE);
+
+    b.put(5, 0,  C.ALPHA_WHITE, 'You have read the whole story.');
+    b.put(6, 0,  C.ALPHA_CYAN,  'That means you are one of us.');
+    b.put(8, 0,  C.ALPHA_YELLOW, 'The teletext faithful.');
+    b.put(9,  0, C.ALPHA_YELLOW, 'The ones who remember.');
+    b.put(11, 0, C.ALPHA_WHITE, 'Ceefax. Oracle. BRAD. Prestel.');
+    b.put(12, 0, C.ALPHA_WHITE, 'Pages cycling in the VBI,');
+    b.put(13, 0, C.ALPHA_WHITE, 'waiting for a decoder to ask.');
+    b.put(15, 0, C.ALPHA_GREEN, 'They never really switched it off.');
+    // Flash the kicker
+    b.put(17, 0, C.ALPHA_WHITE, C.FLASH, '    * PAGE 100 LIVES ON *   ');
+    // Hold mosaic tribute bar: checkerboard with held blocks
+    b.put(19, 0, C.HOLD, C.MOS_YELLOW,
+      0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, C.RELEASE, C.ALPHA_WHITE);
+    // Conceal: the final secret
+    b.put(21, 0, C.ALPHA_RED, 'The engineer left one last message:');
+    b.put(22, 0, C.ALPHA_WHITE, C.CONCEAL, '  TELETEXT IS FOREVER. - GRAHAM  ');
+    b.put(23, 0, C.ALPHA_CYAN, 'Press ? to reveal it.');
+    fastext(b, [['START', 666], ['INDEX', 100], ['ABOUT', 888], ['NEWS', 101]]);
+    pages.push(b.build());
+  }
+
+  return pages;
+}
+
 export function notFoundPage(n) {
   const b = new PageBuilder();
   masthead(b, `PAGE ${n}`, C.ALPHA_RED, C.ALPHA_WHITE);
