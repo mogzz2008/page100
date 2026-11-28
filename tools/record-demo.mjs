@@ -58,10 +58,17 @@ await scene('s5', async () => { await cap('P310 · step-free watch · elevators 
 await scene('s6', async () => { await cap('P400 · weather for Elmhurst, NY (Open-Meteo)'); await dial(400); });
 await scene('s7', async () => { await cap('P600 · mosaic gallery'); await dial(600); await sleep(1600); await page.keyboard.press('ArrowRight'); await sleep(1500); await cap('P888 · press ? to reveal concealed text'); await dial(888); await sleep(1000); await page.keyboard.press('?'); });
 await scene('s7b', async () => {
-  await cap('P666 · hidden ghost story · flash, conceal, separated + hold mosaics'); await dial(666); await sleep(2200);
-  await page.keyboard.press('?'); await sleep(1200); await page.keyboard.press('?');
-  await page.keyboard.press('ArrowRight'); await sleep(2200); await page.keyboard.press('ArrowRight'); await sleep(1800);
-  await cap('P801 · subtitle ticker · boxed text (Start Box / End Box)'); await dial(801);
+  await cap('P666 · hidden ghost story · flash, conceal, separated + hold mosaics');
+  await dial(666);
+  await sleep(700);
+  await page.keyboard.press('?');
+  await sleep(900);
+  await page.keyboard.press('ArrowRight');
+});
+await scene('s7c', async () => {
+  await cap('P801 · subtitle ticker · boxed text (Start Box / End Box)');
+  await dial(801);
+  // Stay on 801 for the rest of this scene so the crawl is on screen for 5+ seconds.
 });
 await scene('s8', async () => {
   await page.keyboard.press('?');

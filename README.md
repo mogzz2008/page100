@@ -1,6 +1,6 @@
 # Page 100: teletext, resurrected
 
-**Teletext went dark in 2012. Page 100 puts it back on air, with live data.**
+**Teletext went dark in 2012. Page 100 puts it back on air with live data.**
 
 Page 100 is a real Level 1 teletext decoder in the browser. Pages are stored the way they were
 broadcast (25 rows of 40 seven-bit codes, colour and graphics as spacing attributes), decoded with

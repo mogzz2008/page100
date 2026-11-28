@@ -29,7 +29,11 @@
  },
  {
   "id": "s7b",
-  "text": "Phase two added a hidden ghost story on six six six, a subtitle ticker on eight oh one, and property tests that throw thousands of random pages at the decoder."
+  "text": "Phase two added a hidden ghost story on six six six."
+ },
+ {
+  "id": "s7c",
+  "text": "A subtitle ticker on eight oh one carries the latest headlines in boxed teletext, and property tests throw thousands of random pages at the decoder."
  },
  {
   "id": "s8",

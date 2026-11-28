@@ -213,6 +213,21 @@ setInterval(() => { state.flashOn = !state.flashOn; frame(); }, 500);
 setInterval(() => {
   if (!state.hold && !state.editor && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; frame(); }
 }, 9000);
+
+// Page 801: crawl each boxed title one cell left, like a Level 1 subtitle ticker.
+setInterval(() => {
+  if (state.showing !== 801 || state.editor || state.searching) return;
+  const page = current();
+  for (let y = 3; y <= 21; y++) {
+    const row = page[y];
+    if (!row || row[0] !== C.START_BOX || row[39] !== C.END_BOX) continue;
+    const mid = row.slice(3, 39);
+    if (mid.every((c) => c === 0x20)) continue;
+    mid.push(mid.shift());
+    for (let i = 0; i < 36; i++) row[3 + i] = mid[i];
+  }
+  frame();
+}, 170);
 setInterval(() => { feeds.clear(); }, 5 * 60 * 1000); // refresh feeds every five minutes
 
 const start = Number(params.get('p')) || (location.hash.length > 10 ? 700 : 100);
