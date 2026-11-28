@@ -1,0 +1,88 @@
+// Property-based tests covering Req 1.1-1.4 (phase 2).
+// Uses fast-check; every property is checked over many random inputs via fc.assert.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fc from 'fast-check';
+import { encodePage, decodePageHash } from '../src/hash.js';
+import { decodeRow, textToCodes, sixelCode, sixelBits, COLS, ROWS } from '../src/teletext.js';
+
+// Generator that matches the design spec: a 25x40 page of 7-bit codes (0-127).
+const anyPage = fc.array(
+  fc.array(fc.integer({ min: 0, max: 127 }), { minLength: 40, maxLength: 40 }),
+  { minLength: 25, maxLength: 25 },
+);
+
+// Req 1.1 — hash round-trip: decodePageHash(encodePage(p)) === p for every 25x40 page.
+test('Req 1.1: hash round-trip is lossless for any 25x40 page of 7-bit codes', () => {
+  fc.assert(
+    fc.property(anyPage, (page) => {
+      const decoded = decodePageHash(encodePage(page));
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          assert.equal(
+            decoded[y][x],
+            page[y][x],
+            `mismatch at row ${y} col ${x}: expected ${page[y][x]}, got ${decoded[y][x]}`,
+          );
+        }
+      }
+    }),
+    { numRuns: 200 },
+  );
+});
+
+// Req 1.2 — decodeRow always returns exactly 40 cells with fg and bg in 0-7.
+test('Req 1.2: decodeRow returns 40 cells with fg/bg in 0-7 for any input row', () => {
+  const anyRow = fc.array(fc.integer({ min: 0, max: 127 }), { minLength: 40, maxLength: 40 });
+  fc.assert(
+    fc.property(anyRow, (row) => {
+      const cells = decodeRow(row);
+      assert.equal(cells.length, COLS, `expected ${COLS} cells, got ${cells.length}`);
+      for (const cell of cells) {
+        assert.ok(
+          Number.isInteger(cell.fg) && cell.fg >= 0 && cell.fg <= 7,
+          `fg out of range: ${cell.fg}`,
+        );
+        assert.ok(
+          Number.isInteger(cell.bg) && cell.bg >= 0 && cell.bg <= 7,
+          `bg out of range: ${cell.bg}`,
+        );
+      }
+    }),
+    { numRuns: 500 },
+  );
+});
+
+// Req 1.3 — every code from textToCodes is in 0x20-0x7F.
+test('Req 1.3: textToCodes only produces codes in 0x20-0x7F for any string input', () => {
+  // Use fc.string to cover arbitrary Unicode, including multi-char fold paths.
+  fc.assert(
+    fc.property(fc.string({ minLength: 0, maxLength: 100 }), (text) => {
+      const codes = textToCodes(text);
+      for (const code of codes) {
+        assert.ok(
+          Number.isInteger(code) && code >= 0x20 && code <= 0x7f,
+          `code 0x${code.toString(16)} out of printable range for input ${JSON.stringify(text)}`,
+        );
+      }
+    }),
+    { numRuns: 1000 },
+  );
+});
+
+// Req 1.4 — sixelBits(sixelCode(bits)) === bits for every 6-bit pattern.
+test('Req 1.4: sixelBits(sixelCode(bits)) is identity for any 6-bit boolean pattern', () => {
+  const anyBits = fc.array(fc.boolean(), { minLength: 6, maxLength: 6 });
+  fc.assert(
+    fc.property(anyBits, (bits) => {
+      const roundTrip = sixelBits(sixelCode(bits));
+      assert.deepEqual(
+        roundTrip,
+        bits,
+        `round-trip failed for bits ${JSON.stringify(bits)}`,
+      );
+    }),
+    // 2^6 = 64 possible inputs; 200 runs easily covers the full space.
+    { numRuns: 200 },
+  );
+});

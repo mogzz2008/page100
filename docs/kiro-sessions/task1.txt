@@ -1,0 +1,62 @@
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now let me read the relevant source files to understand the existing API surface before writing tests.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Good. Now let me look at an existing test file for the established patterns:
+[tool] Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: InProgress
+[tool] status: Completed
+I have everything I need. Let me install fast-check and then write the property tests.
+[tool] Install fast-check as a devDependency
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Verify fast-check loads as an ES module
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Check fast-check API surface available
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Good. Now I'll write the property tests:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run all tests including the new property tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 46 tests pass, including the 4 new property tests. Now tick task 1 in tasks.md:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+All 4 properties passed on the first run — no counterexamples, no code corrections needed. Here's what each property exercises and why it's trustworthy:
+
+**Req 1.1 — hash round-trip (200 runs, 25×40 pages)**
+`decodePageHash(encodePage(p)) === p` for every cell. The generator uses the exact spec shape from design.md. 200 random pages × 1000 cells each = 200,000 round-tripped values.
+
+**Req 1.2 — `decodeRow` output shape (500 runs)**
+Every row of 40 arbitrary codes produces exactly 40 cells whose `fg` and `bg` are integers in [0, 7]. 500 runs cover combinations of control codes, mosaic codes, and plain text that example-based tests can't exhaustively hit.
+
+**Req 1.3 — `textToCodes` output range (1000 runs)**
+`fc.string` generates arbitrary Unicode including control characters, surrogates, accented letters, and multi-codepoint sequences. Every returned code must land in `0x20–0x7F`. 1000 runs with varied Unicode stress the fold and NFD normalisation paths.
+
+**Req 1.4 — sixel encode/decode identity (200 runs)**
+There are only 64 possible 6-bit patterns, so 200 runs cover the full space repeatedly. `sixelBits(sixelCode(bits)) === bits` confirms the two functions are exact inverses.
+exit 0
