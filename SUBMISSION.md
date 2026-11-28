@@ -1,6 +1,6 @@
 # SUBMISSION: Kiroween 2026 · "Page 100: teletext, resurrected"
 
-**Status:** built, awaiting submission. Nothing has been pushed, published, uploaded or submitted.
+**Status (Fri Nov 27, 2026, ~10:35 PM ET):** repo PUBLIC at https://github.com/mogzz2008/page100 (MIT, `/.kiro` at root), LIVE at https://mogzz2008.github.io/page100/ (Pages via Actions: lint 0 warnings + 42/42 unit in CI). Local: 42/42 unit, 33/33 E2E live and 33/33 offline, live-URL check desktop + 390 px phone with 0 console errors. Added muted-by-default Web Audio (remote clicks, search tick, page-found chime) with a SOUND toggle. NOT uploaded to YouTube and NOT submitted to Devpost: the Kiro phase-2 run (needs his Kiro login) comes first, then re-record the demo (it predates the sound toggle), pass videoReview, upload, and submit.
 
 | | |
 |---|---|
