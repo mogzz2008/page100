@@ -39,8 +39,8 @@ await page.mouse.move(1279, 719);
 await overlay('<h1>PAGE 100</h1><p>teletext, resurrected · live data · real Level 1 decoder</p><div class="tag">KIROWEEN 2026 · RESURRECTION</div>');
 await sleep(600);
 
-const ff = spawn('ffmpeg', ['-y', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '1280x720', '-framerate', '30', '-i', `${DISPLAY}.0`,
-  '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', `${OUT}screen.mp4`], { stdio: ['pipe', 'ignore', 'ignore'] });
+const ff = spawn('ffmpeg', ['-y', '-use_wallclock_as_timestamps', '1', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '1280x720', '-framerate', '30', '-i', `${DISPLAY}.0`,
+  '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', `${OUT}screen.mp4`], { stdio: ['pipe', 'ignore', 'ignore'] });
 await sleep(800);
 const t0 = Date.now(); const starts = {}; const GAP = 450;
 async function scene(id, fn) {
@@ -57,6 +57,12 @@ await scene('s4', async () => { await cap('P300 · NYC subway status · MTA GTFS
 await scene('s5', async () => { await cap('P310 · step-free watch · elevators & escalators out now'); await dial(310); });
 await scene('s6', async () => { await cap('P400 · weather for Elmhurst, NY (Open-Meteo)'); await dial(400); });
 await scene('s7', async () => { await cap('P600 · mosaic gallery'); await dial(600); await sleep(1600); await page.keyboard.press('ArrowRight'); await sleep(1500); await cap('P888 · press ? to reveal concealed text'); await dial(888); await sleep(1000); await page.keyboard.press('?'); });
+await scene('s7b', async () => {
+  await cap('P666 · hidden ghost story · flash, conceal, separated + hold mosaics'); await dial(666); await sleep(2200);
+  await page.keyboard.press('?'); await sleep(1200); await page.keyboard.press('?');
+  await page.keyboard.press('ArrowRight'); await sleep(2200); await page.keyboard.press('ArrowRight'); await sleep(1800);
+  await cap('P801 · subtitle ticker · boxed text (Start Box / End Box)'); await dial(801);
+});
 await scene('s8', async () => {
   await page.keyboard.press('?');
   await cap('P700 · editor · real control codes · paint sixels · share as edit.tf link'); await dial(700); await sleep(600);
@@ -72,13 +78,13 @@ await scene('s9', async () => {
 ├─ steering/   product · tech · structure  (40×25 rules)
 ├─ specs/
 │  ├─ page100-magazine/  requirements · design · tasks
-│  └─ page100-phase2/    property tests · P666 · P801
+│  └─ page100-phase2/    property tests · P666 · P801  (run in Kiro CLI)
 ├─ hooks/      test-on-save · geometry-guard · fixture-refresh
 └─ agents/     teletext-editor</pre>`);
 });
 await scene('s10', async () => {
   await unoverlay(); await page.keyboard.press('Escape'); await settle(100);
-  await cap('Feeds down? → RECORDED FEED fallback · 39 unit + 30 e2e checks · MIT');
+  await cap('Feeds down? → RECORDED FEED fallback · 57 unit + 39 e2e checks · MIT');
   await sleep(dur.s10 * 1000 - 3200);
   await cap(''); await overlay('<h1>PAGE 100</h1><p>back on air</p><div class="tag">KIROWEEN 2026 · OPEN SOURCE · MIT</div>');
 });
