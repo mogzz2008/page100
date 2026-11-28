@@ -1,0 +1,12 @@
+[
+ {"id":"s1","text":"Teletext went dark in 2012. This is Page 100: a real teletext decoder, resurrected for Kiroween, and running on live data."},
+ {"id":"s2","text":"Type three digits and the header rolls through page numbers, waiting for your page to come round, just like a TV in 1985. Every screen is twenty five rows of forty seven-bit codes, decoded with the real Level 1 rules: set-after colours, new background, double height, flash, and mosaic graphics."},
+ {"id":"s3","text":"Page one oh one is a live headline service from Hacker News, and every story gets a page of its own."},
+ {"id":"s4","text":"Page three hundred is a New York subway status board, built from the MTA's live alert feed. The worst alert on each line wins, and the details rotate through subpages, exactly like the old carousels."},
+ {"id":"s5","text":"Three ten is step-free watch: every elevator and escalator out of service right now."},
+ {"id":"s6","text":"Weather lives on four hundred, for Elmhurst, or for any city you type."},
+ {"id":"s7","text":"Six hundred is a gallery drawn in two by three sixels. And eight eight eight hides a concealed line, until you press reveal."},
+ {"id":"s8","text":"Seven hundred lets you make your own page. Insert real control codes, paint sixels, and share it as a link, in the same format teletext artists still use."},
+ {"id":"s9","text":"The dot kiro folder carries the steering rules for the forty by twenty five grid, a requirements, design and tasks spec, hooks that run the tests on every save, and a custom agent for building new pages."},
+ {"id":"s10","text":"If a feed goes down, the page falls back to a recorded copy and says so. Sixty nine automated checks, no build step, MIT licensed. Page 100. Back on air."}
+]

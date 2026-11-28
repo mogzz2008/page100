@@ -89,6 +89,8 @@ await page.click('#btn-paint');
 const box = await page.$eval('#screen', (c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
 const cell = (x, y, sx = 0, sy = 0) => ({ x: box.x + (x + 0.25 + sx * 0.5) * box.w / 40, y: box.y + (y + 0.17 + sy * 0.33) * box.h / 25 });
 await page.mouse.click(cell(1, 10).x, cell(1, 10).y); // paint into a non-mosaic cell -> becomes sixel
+const painted = await page.evaluate(() => { const r = window.__page100.edit.page[10]; return [r[0], r[1]]; });
+check('painting an alpha cell inserts a mosaic colour code', painted[0] >= 0x11 && painted[0] <= 0x17 && painted[1] > 0x20, painted.join(','));
 const hash = await page.evaluate(() => location.hash);
 check('editor writes an edit.tf-style hash', /^#0:[A-Za-z0-9_-]{1167}$/.test(hash), `${hash.length} chars`);
 await shot('700-editor');

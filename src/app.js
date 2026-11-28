@@ -105,7 +105,18 @@ function editPut(code) {
 function saveHash() { history.replaceState(null, '', `?p=700#${encodePage(state.edit.page)}`); }
 function toggleSixel(x, y, sx, sy) {
   const e = state.edit;
-  const code = e.page[y][x];
+  const row = e.page[y];
+  // Sixels only show in mosaic mode: if this cell is in alpha mode, drop a mosaic colour code into a free cell to its left.
+  let mosaicMode = false;
+  for (let i = 0; i < x; i++) {
+    if (row[i] >= C.ALPHA_RED && row[i] <= C.ALPHA_WHITE) mosaicMode = false;
+    if (row[i] >= C.MOS_RED && row[i] <= C.MOS_WHITE) mosaicMode = true;
+  }
+  if (!mosaicMode) {
+    if (x === 0 || (row[x - 1] !== 0x20 && row[x - 1] >= 0x20)) { toast('Leave a blank cell left of the sixel for the mosaic colour code'); return; }
+    row[x - 1] = e.color;
+  }
+  const code = row[x];
   const bits = isMosaicGlyph(code) ? sixelBits(code) : [false, false, false, false, false, false];
   const i = sy * 2 + sx;
   bits[i] = !bits[i];

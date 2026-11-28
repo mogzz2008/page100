@@ -61,7 +61,7 @@ The `.kiro/` folder is part of the project:
 
 ```bash
 npm test                         # 39 unit tests (node:test)
-node tools/e2e.mjs               # 29 end-to-end checks in Chrome, live feeds
+node tools/e2e.mjs               # 30 end-to-end checks in Chrome, live feeds
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```
 
