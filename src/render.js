@@ -54,22 +54,36 @@ export function createRenderer(canvas, { scale = 2, font = 'Bedstead' } = {}) {
 
   // Boxed rows (Start Box … End Box): slide the 36 content cells left in sub-cell
   // pixels, wrapping, clipped to the box so the edges stay put.
-  function drawCrawlingRow(row, y, crawlPx, flashOn, reveal) {
+  function isDigitCode(code) {
+    return code >= 0x30 && code <= 0x39;
+  }
+
+  // If cols 3-5 are a 3-digit page number, keep them fixed and crawl only cols 7-38.
+  function crawlSpan(raw) {
+    if (isDigitCode(raw[3]) && isDigitCode(raw[4]) && isDigitCode(raw[5])) {
+      return { start: 7, count: 32 };
+    }
+    return { start: 3, count: 36 };
+  }
+
+  function drawCrawlingRow(row, y, crawlPx, raw, flashOn, reveal) {
     const py = y * H;
+    const { start, count } = crawlSpan(raw);
+    const end = start + count - 1; // inclusive
     for (let x = 0; x < COLS; x++) {
-      if (x >= 3 && x <= 38) continue;
+      if (x >= start && x <= end) continue;
       paintCell(row[x], x * W, py, H, flashOn, reveal);
     }
-    const left = 3 * W;
-    const period = 36 * W;
+    const left = start * W;
+    const period = count * W;
     const off = ((Math.round(crawlPx) % period) + period) % period;
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, py, period, H);
     ctx.clip();
     for (const shift of [0, period]) {
-      for (let i = 0; i < 36; i++) {
-        paintCell(row[3 + i], left + i * W - off + shift, py, H, flashOn, reveal);
+      for (let i = 0; i < count; i++) {
+        paintCell(row[start + i], left + i * W - off + shift, py, H, flashOn, reveal);
       }
     }
     ctx.restore();
@@ -86,7 +100,7 @@ export function createRenderer(canvas, { scale = 2, font = 'Bedstead' } = {}) {
       const raw = page[y] || [];
       const isTicker = crawlPx > 0 && raw[0] === C.START_BOX && raw[39] === C.END_BOX;
       if (isTicker) {
-        drawCrawlingRow(row, y, crawlPx, flashOn, reveal);
+        drawCrawlingRow(row, y, crawlPx, raw, flashOn, reveal);
         continue;
       }
       const rowIsDouble = row.some((c) => c.dbl && c.control === undefined);

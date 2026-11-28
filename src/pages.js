@@ -475,47 +475,54 @@ export function tickerPage(stories, live) {
   const b = new PageBuilder();
   masthead(b, 'HN TICKER', C.ALPHA_RED, C.ALPHA_WHITE, '801');
 
-  // Each boxed row occupies exactly 40 cells:
-  //   col 0  : START_BOX (0x0B) — renders as space at Level 1
-  //   col 1  : BLACK_BG  (0x1C) — sets background black
-  //   col 2  : ALPHA_WHITE (0x07) — sets fg white
-  //   cols 3-38: 36 title codes (working in codes, not chars, avoids fold-expansion overflow)
-  //   col 39 : END_BOX (0x0A)   — renders as space at Level 1
+  // Each boxed story row occupies exactly 40 cells:
+  //   col 0    : START_BOX (0x0B) — renders as space at Level 1
+  //   col 1    : BLACK_BG  (0x1C)
+  //   col 2    : ALPHA_YELLOW — fixed page-code colour
+  //   cols 3-5 : "102"…"120" (fixed; do not crawl)
+  //   col 6    : ALPHA_WHITE — one-cell gap, then title colour
+  //   cols 7-38: 32 title codes (the crawl)
+  //   col 39   : END_BOX (0x0A)
+  // The source row has no page code and uses the full 36-cell title span.
   //
   // Note: data.js fetches HN top-story items only; there is no comment-title feed.
   // Story titles are used in place of comment titles.
 
-  function boxedRow(codes36) {
-    // codes36 must be exactly 36 elements
-    return [C.START_BOX, C.BLACK_BG, C.ALPHA_WHITE, ...codes36, C.END_BOX];
-  }
-
-  function toCodes36(text) {
-    const codes = textToCodes(text.toUpperCase());
-    if (codes.length > 36) {
-      // Find the last space at or before position 33, leaving room for '...' (3 cells).
-      let cut = 33;
+  function padCodes(codes, width) {
+    if (codes.length > width) {
+      let cut = width - 3;
       while (cut > 0 && codes[cut] !== 0x20) cut--;
-      // If no space found within 33 chars, hard-cut at 33.
-      const trimmed = (cut > 0 ? codes.slice(0, cut) : codes.slice(0, 33))
-        .filter((_, i, a) => !(codes[i] === 0x20 && i === a.length - 1)); // strip trailing space
-      const truncated = [...trimmed, 0x2e, 0x2e, 0x2e]; // append '...'
-      const result = truncated.slice(0, 36);
-      return [...result, ...new Array(36 - result.length).fill(0x20)];
+      const trimmed = (cut > 0 ? codes.slice(0, cut) : codes.slice(0, width - 3))
+        .filter((_, i, a) => !(codes[i] === 0x20 && i === a.length - 1));
+      const truncated = [...trimmed, 0x2e, 0x2e, 0x2e].slice(0, width);
+      return [...truncated, ...new Array(width - truncated.length).fill(0x20)];
     }
-    return [...codes, ...new Array(36 - codes.length).fill(0x20)];
+    return [...codes, ...new Array(width - codes.length).fill(0x20)];
   }
 
-  // Rows 3-21: up to 19 story titles.  ROWS - 4 = 21, keeping rows 22-24 free.
+  function toCodes(text, width) {
+    return padCodes(textToCodes(text.toUpperCase()), width);
+  }
+
+  function boxedTitle(text) {
+    return [C.START_BOX, C.BLACK_BG, C.ALPHA_WHITE, ...toCodes(text, 36), C.END_BOX];
+  }
+
+  function boxedStory(pageNo, text) {
+    const num = String(pageNo).padStart(3, '0').slice(0, 3);
+    return [C.START_BOX, C.BLACK_BG, C.ALPHA_YELLOW, ...textToCodes(num), C.ALPHA_WHITE, ...toCodes(text, 32), C.END_BOX];
+  }
+
+  // Rows 3-21: up to 19 story titles, each with a fixed 102+ page code.  ROWS - 4 = 21.
   const titles = (stories || []).slice(0, 19);
   titles.forEach((s, i) => {
     const y = 3 + i;
     if (y > ROWS - 4) return;
-    b.put(y, 0, ...boxedRow(toCodes36(s.title)));
+    b.put(y, 0, ...boxedStory(102 + i, s.title));
   });
 
-  // Row 22: source label.
-  b.put(22, 0, ...boxedRow(toCodes36('SOURCE: NEWS.YCOMBINATOR.COM')));
+  // Row 22: source label (no page code; full boxed title span).
+  b.put(22, 0, ...boxedTitle('SOURCE: NEWS.YCOMBINATOR.COM'));
 
   footer(b, live, 'Hacker News');
   fastext(b, [['NEWS', 101], ['INDEX', 100], ['WEATHER', 400], ['SUBWAY', 300]]);
