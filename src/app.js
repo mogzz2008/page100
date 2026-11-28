@@ -28,7 +28,7 @@ function current() { return state.pages[state.sub] || blankPage(); }
 function frame() {
   const page = (state.editor ? state.edit.page : current()).map((r) => r.slice());
   page[0] = headerRow({ entry: state.entry.padEnd(3, '-'), showing: state.showing, searching: state.searching });
-  renderer.draw(page, { flashOn: state.flashOn, reveal: state.reveal, cursor: state.editor ? { x: state.edit.x, y: state.edit.y } : null });
+  renderer.draw(page, { flashOn: state.flashOn, reveal: state.reveal, cursor: state.editor ? { x: state.edit.x, y: state.edit.y } : null, crawlPx: state.showing === 801 && !state.searching ? crawlPx : 0 });
   document.getElementById('status-live').textContent = state.live ? 'LIVE' : 'RECORDED';
   document.getElementById('status-live').className = state.live ? 'pill live' : 'pill rec';
   document.getElementById('status-sub').textContent = state.pages.length > 1 ? `${state.sub + 1}/${state.pages.length}${state.hold ? ' HOLD' : ''}` : (state.hold ? 'HOLD' : '');
@@ -214,20 +214,21 @@ setInterval(() => {
   if (!state.hold && !state.editor && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; frame(); }
 }, 9000);
 
-// Page 801: crawl each boxed title one cell left, like a Level 1 subtitle ticker.
-setInterval(() => {
-  if (state.showing !== 801 || state.editor || state.searching) return;
-  const page = current();
-  for (let y = 3; y <= 21; y++) {
-    const row = page[y];
-    if (!row || row[0] !== C.START_BOX || row[39] !== C.END_BOX) continue;
-    const mid = row.slice(3, 39);
-    if (mid.every((c) => c === 0x20)) continue;
-    mid.push(mid.shift());
-    for (let i = 0; i < 36; i++) row[3 + i] = mid[i];
+// Page 801: smooth right-to-left pixel crawl of boxed titles (~2.5 cells/s).
+let crawlPx = 0;
+let crawlOrigin = 0;
+const CRAWL_PX_PER_SEC = 60; // 1 canvas pixel per frame at 60 fps; readable and steady
+function tickCrawl(now) {
+  requestAnimationFrame(tickCrawl);
+  if (state.showing !== 801 || state.editor || state.searching) {
+    crawlOrigin = 0;
+    return;
   }
+  if (!crawlOrigin) crawlOrigin = now;
+  crawlPx = ((now - crawlOrigin) / 1000) * CRAWL_PX_PER_SEC;
   frame();
-}, 170);
+}
+requestAnimationFrame(tickCrawl);
 setInterval(() => { feeds.clear(); }, 5 * 60 * 1000); // refresh feeds every five minutes
 
 const start = Number(params.get('p')) || (location.hash.length > 10 ? 700 : 100);

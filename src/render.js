@@ -1,5 +1,5 @@
 // Canvas renderer for decoded pages. 40x25 cells; each cell is 12x20 logical px (SAA5050 aspect).
-import { ROWS, COLS, PALETTE, decodePage, sixelBits, codeToChar } from './teletext.js';
+import { ROWS, COLS, PALETTE, decodePage, sixelBits, codeToChar, C } from './teletext.js';
 
 export const CELL_W = 12;
 export const CELL_H = 20;
@@ -42,27 +42,57 @@ export function createRenderer(canvas, { scale = 2, font = 'Bedstead' } = {}) {
    * Draw a page. `opts.flashOn` toggles flashing cells, `opts.reveal` shows concealed text,
    * `opts.header` overrides row 0 codes, `opts.cursor` = {x,y} draws an editor caret.
    */
+  function paintCell(cell, px, py, h, flashOn, reveal) {
+    ctx.fillStyle = PALETTE[cell.bg];
+    ctx.fillRect(px, py, W, h);
+    const hidden = (cell.flash && !flashOn) || (cell.conceal && !reveal);
+    if (hidden || cell.ch === 0x20) return;
+    const fg = PALETTE[cell.fg];
+    if (cell.mosaic || cell.heldGlyph) drawMosaic(px, py, cell.ch, fg, cell.separated, h);
+    else drawGlyph(px, py, cell.ch, fg, cell.dbl && h > H);
+  }
+
+  // Boxed rows (Start Box … End Box): slide the 36 content cells left in sub-cell
+  // pixels, wrapping, clipped to the box so the edges stay put.
+  function drawCrawlingRow(row, y, crawlPx, flashOn, reveal) {
+    const py = y * H;
+    for (let x = 0; x < COLS; x++) {
+      if (x >= 3 && x <= 38) continue;
+      paintCell(row[x], x * W, py, H, flashOn, reveal);
+    }
+    const left = 3 * W;
+    const period = 36 * W;
+    const off = ((Math.round(crawlPx) % period) + period) % period;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, py, period, H);
+    ctx.clip();
+    for (const shift of [0, period]) {
+      for (let i = 0; i < 36; i++) {
+        paintCell(row[3 + i], left + i * W - off + shift, py, H, flashOn, reveal);
+      }
+    }
+    ctx.restore();
+  }
+
   function draw(page, opts = {}) {
-    const { flashOn = true, reveal = false, cursor = null } = opts;
+    const { flashOn = true, reveal = false, cursor = null, crawlPx = 0 } = opts;
     const decoded = decodePage(page);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     for (let y = 0; y < ROWS; y++) {
       const row = decoded[y];
       if (row[0]?.hidden) continue;
+      const raw = page[y] || [];
+      const isTicker = crawlPx > 0 && raw[0] === C.START_BOX && raw[39] === C.END_BOX;
+      if (isTicker) {
+        drawCrawlingRow(row, y, crawlPx, flashOn, reveal);
+        continue;
+      }
       const rowIsDouble = row.some((c) => c.dbl && c.control === undefined);
       for (let x = 0; x < COLS; x++) {
-        const cell = row[x];
-        const px = x * W; const py = y * H;
         const h = rowIsDouble && y < ROWS - 1 ? H * 2 : H;
-        ctx.fillStyle = PALETTE[cell.bg];
-        ctx.fillRect(px, py, W, h);
-        const hidden = (cell.flash && !flashOn) || (cell.conceal && !reveal);
-        if (hidden || cell.ch === 0x20) continue;
-        const fg = PALETTE[cell.fg];
-        const gh = cell.dbl ? H * 2 : H;
-        if (cell.mosaic || cell.heldGlyph) drawMosaic(px, py, cell.ch, fg, cell.separated, gh);
-        else drawGlyph(px, py, cell.ch, fg, cell.dbl);
+        paintCell(row[x], x * W, y * H, h, flashOn, reveal);
       }
     }
     if (cursor) {
