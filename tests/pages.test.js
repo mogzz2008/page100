@@ -31,8 +31,15 @@ test('every page in the magazine is a valid 40x25 buffer', () => {
 test('index lists the sections with their page numbers', () => {
   const p = P.indexPage();
   const body = p.map((_, y) => text(p, y)).join('\n');
-  for (const n of ['101', '300', '310', '400', '500', '600', '700', '888']) assert.ok(body.includes(n), n);
+  for (const n of ['101', '300', '310', '400', '500', '600', '700', '888', '801']) assert.ok(body.includes(n), n);
   assert.deepEqual(p.links.map((l) => l[1]), [101, 300, 400, 600]);
+});
+
+test('index lists 801 and does not list 666', () => {
+  const p = P.indexPage();
+  const body = p.map((_, y) => text(p, y)).join('\n');
+  assert.ok(body.includes('801'), 'index must list page 801');
+  assert.ok(!body.includes('666'), 'index must not list page 666 (easter egg)');
 });
 
 test('subway board shows every line group and links details', () => {

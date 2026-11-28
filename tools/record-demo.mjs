@@ -84,7 +84,7 @@ await scene('s9', async () => {
 });
 await scene('s10', async () => {
   await unoverlay(); await page.keyboard.press('Escape'); await settle(100);
-  await cap('Feeds down? → RECORDED FEED fallback · 57 unit + 39 e2e checks · MIT');
+  await cap('Feeds down? → RECORDED FEED fallback · 58 unit + 39 e2e checks · MIT');
   await sleep(dur.s10 * 1000 - 3200);
   await cap(''); await overlay('<h1>PAGE 100</h1><p>back on air</p><div class="tag">KIROWEEN 2026 · OPEN SOURCE · MIT</div>');
 });

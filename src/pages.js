@@ -55,13 +55,13 @@ export function indexPage() {
     [600, 'MOSAIC GALLERY', 'Art in sixels', C.ALPHA_MAGENTA],
     [700, 'PAGE EDITOR', 'Paint your page', C.ALPHA_MAGENTA],
     [888, 'ABOUT', 'How it works', C.ALPHA_WHITE],
+    [801, 'SUBTITLES', 'HN headline ticker', C.ALPHA_RED],
   ];
   rows.forEach(([n, name, desc, col], i) => {
     const y = 6 + i * 2;
     b.put(y, 0, col, fit(name, 16), C.ALPHA_WHITE, fit(desc, 18), C.ALPHA_YELLOW, String(n));
   });
-  b.put(22, 0, C.ALPHA_CYAN, 'Type a page number, or use the');
-  b.put(23, 0, C.ALPHA_CYAN, 'coloured keys (R G Y C) below.');
+  b.put(23, 0, C.ALPHA_CYAN, 'Type a page number or R G Y C keys.');
   fastext(b, FASTEXT[100]);
   return b.build();
 }

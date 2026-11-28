@@ -17,7 +17,9 @@ the same rules a 1980s TV chip used, and filled with live, keyless feeds:
 | **500** | On this day, from Wikipedia |
 | **600** | Mosaic gallery (2x3 sixel art) |
 | **700** | Page editor: type, insert real control codes, paint sixels, share as a link |
+| **801** | Subtitle ticker: Hacker News headlines in boxed text (Start Box / End Box) |
 | **888** | About, with a concealed line (press `?`) |
+| ??? | A hidden ghost-story page. Press `?` on 888 for the hint. |
 
 Every feed falls back to a recorded copy if the network fails, and the screen says
 **RECORDED FEED** instead of pretending.
@@ -47,21 +49,25 @@ The on-screen remote does the same with a mouse or a thumb.
 
 ## Built with Kiro
 
+Phase 1 (decoder, feeds, editor, steering, specs, hooks, agent) was written before any Kiro session.
+Phase 2 was built in Kiro CLI. Details and evidence: [`docs/KIRO.md`](docs/KIRO.md).
+
 The `.kiro/` folder is part of the project:
 
 - `steering/` (product, tech, structure) keeps every change inside Level 1's 40x25 rules.
 - `specs/page100-magazine/` is the requirements → design → tasks spec for phase 1 (EARS-style acceptance
-  criteria mapped to tasks), and `specs/page100-phase2/` is the next spec (property-based tests, the
-  page 666 Kiroween ghost story, a subtitle page).
+  criteria mapped to tasks). `specs/page100-phase2/` (property-based tests, the page 666 ghost story,
+  the 801 subtitle ticker, e2e extensions) was implemented task by task with **Kiro CLI** using the
+  `teletext-editor` agent; the session transcripts are in `docs/kiro-sessions/` (see `docs/KIRO.md`).
 - `hooks/` runs the unit tests on every save, guards page geometry when `pages.js` changes, and keeps
-  fixtures in step with adapters.
+  fixtures in step with adapters. All three loaded in the Kiro CLI runs; test-on-save and geometry-guard fired.
 - `agents/teletext-editor.md` is a custom agent for building new pages within the constraints.
 
 ## Tests
 
 ```bash
-npm test                         # 39 unit tests (node:test)
-node tools/e2e.mjs               # 30 end-to-end checks in Chrome, live feeds
+npm test                         # 58 unit tests (node:test), incl. fast-check property tests
+node tools/e2e.mjs               # 39 end-to-end checks in Chrome, live feeds
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```
 

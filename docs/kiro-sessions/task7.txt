@@ -1,0 +1,56 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+Let me start by reading the relevant files.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I have a clear picture. Let me make the changes to `indexPage` in `src/pages.js`:
+
+1. Add a 9th row for page 801 (`SUBTITLES`, `HN headline ticker`) at row 22
+2. Replace the two prompt lines with a single line on row 23
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Let me verify the layout math before running tests.
+
+The 9 rows placed at `y = 6 + i * 2` for i = 0..8 → rows 6, 8, 10, 12, 14, 16, 18, 20, 22. Row 23 gets the prompt. Row 24 is fastext. Row 0 is header. All within bounds. The 9th entry (801) lands on row 22, and the prompt goes to row 23 — no overlap, no out-of-range writes.
+
+Now check the test: the existing `'index lists the sections with their page numbers'` test checks for `['101', '300', '310', '400', '500', '600', '700', '888']` but not `801`, and doesn't assert that 666 is absent. I need to add `801` to that check and add a dedicated test for 801 presence / 666 absence.
+
+Let me also verify the prompt string fits in 40 columns: `'Type a page number or R G Y C keys.'` — that's 36 characters, fine.
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run unit tests
+[tool] status: InProgress
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] status: InProgress
+[tool] status: Completed
+58/58 passing. Now run the lint and e2e checks:
+[tool] Run lint
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] Run e2e offline
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: Completed
+All 58 unit tests pass, 39/39 e2e checks pass, lint clean.
+
+Here's what changed:
+
+**`src/pages.js` — `indexPage`**
+- Added a 9th entry `[801, 'SUBTITLES', 'HN headline ticker', C.ALPHA_RED]` to the rows array. It lands on row 22 (`6 + 8 * 2`), consistent with the red used elsewhere for the HN/news theme.
+- Replaced the two old prompt lines on rows 22–23 with a single `b.put(23, ...)` line: `'Type a page number or R G Y C keys.'` (36 chars, well within 40).
+
+**`tests/pages.test.js`**
+- Extended the existing `'index lists the sections…'` test to also assert `'801'` is present.
+- Added a new `'index lists 801 and does not list 666'` test that explicitly checks both conditions.
+
+Page 666 remains undiscoverable from the index — it's still only reachable by typing `666` directly.
+exit 0

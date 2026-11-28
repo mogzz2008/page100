@@ -1,4 +1,4 @@
-# Requirements: Page 100 phase 2 (to be implemented with Kiro)
+# Requirements: Page 100 phase 2 (implemented with Kiro CLI)
 
 ### Requirement 1: Property-based tests for the decoder and hash
 **User story:** As a maintainer, I want generated pages to prove the decoder and hash can never break.
@@ -17,5 +17,8 @@
 2. It SHALL use flash, conceal (a secret revealed with ?), separated mosaics and hold mosaics.
 3. The index SHALL NOT list it (an easter egg), but page 888 SHALL hint at it with concealed text.
 
-### Requirement 3: Subtitles page 888 -> 801
-1. Page 801 SHALL show a live "subtitle" ticker of the latest HN comment titles in boxed black-background text.
+### Requirement 3: Subtitles page 801
+1. Page 801 SHALL show a live "subtitle" ticker of the latest Hacker News headlines in boxed black-background text.
+2. The index page 100 SHALL list 801.
+
+_Amended after the Kiro run: the original text said "HN comment titles", but `data.js` only has story endpoints (no comment feed), so Kiro used story headlines and said so in its summary; the requirement now matches what shipped._
