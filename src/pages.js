@@ -359,15 +359,29 @@ export function ghostStoryPages() {
 
     // A ghostly figure drawn with hold mosaics: the held block lingers in the
     // attribute cell so the silhouette bleeds to the left into blank slots.
-    // We set HOLD, then emit two sixels per row; the control cells between
-    // them are filled with the last held glyph by the decoder.
+    // We set HOLD, then emit sixels per row using only valid mosaic codes
+    // (0x20-0x3F and 0x60-0x7F, produced by sixelCode(bits)).
+    //
+    // sixelCode([tl,tr,ml,mr,bl,br]) bit weights: [0x01,0x02,0x04,0x08,0x10,0x40]
+    //   full block = 0x7F
+    //   left col   = 0x20|0x01|0x04|0x10         = 0x35
+    //   right col  = 0x20|0x02|0x08|0x40         = 0x6A
+    //   top half   = 0x20|0x01|0x02|0x04|0x08    = 0x2F
+    //   mid row    = 0x20|0x04|0x08              = 0x2C
+    //   bot half   = 0x20|0x10|0x40              = 0x70
+    //   mid-right  = 0x20|0x02|0x08|0x10|0x40    = 0x7A  (mr,ml,br,tr)
+    //   wide arms  = 0x20|0x04|0x08              = 0x2C  (middle row both sides)
     const figureColor = C.MOS_WHITE;
-    // head row: two lit cells then hold through the gap
-    b.put(5, 0, C.HOLD, figureColor, 0x73, 0x20, 0x20, C.RELEASE); // head
-    b.put(6, 0, C.HOLD, figureColor, 0x7f, 0x7f, 0x7f, C.RELEASE); // body top
-    b.put(7, 0, C.HOLD, figureColor, 0x5b, 0x7f, 0x5d, C.RELEASE); // arms out
-    b.put(8, 0, C.HOLD, figureColor, 0x20, 0x7f, 0x20, C.RELEASE); // body mid
-    b.put(9, 0, C.HOLD, figureColor, 0x44, 0x20, 0x44, C.RELEASE); // legs
+    // head: narrow oval — top-half block | full | top-half
+    b.put(5, 0, C.HOLD, figureColor, 0x2F, 0x7F, 0x2F, C.RELEASE); // head
+    // shoulders/torso top: full blocks
+    b.put(6, 0, C.HOLD, figureColor, 0x7F, 0x7F, 0x7F, C.RELEASE); // body top
+    // arms: left col | full | right col (arms spread wide)
+    b.put(7, 0, C.HOLD, figureColor, 0x35, 0x7F, 0x6A, C.RELEASE); // arms out
+    // body mid: narrow centre
+    b.put(8, 0, C.HOLD, figureColor, 0x20, 0x7F, 0x20, C.RELEASE); // body mid
+    // legs: split — left col space right col
+    b.put(9, 0, C.HOLD, figureColor, 0x35, 0x20, 0x6A, C.RELEASE); // legs
 
     b.put(5, 6, C.ALPHA_CYAN, 'GRAHAM TYPES HIS LAST PAGE.');
     b.put(7, 6, C.ALPHA_WHITE, 'The terminal hums. The clock');
@@ -406,8 +420,10 @@ export function ghostStoryPages() {
     b.put(17, 0, C.ALPHA_CYAN,  'A six-bit echo in the VBI.');
     // Flash the warning
     b.put(19, 0, C.ALPHA_RED, C.FLASH, 'DO NOT ADJUST YOUR TELEVISION');
-    // Hold mosaic: flickering static bar using held blocks
-    b.put(20, 0, C.HOLD, C.MOS_WHITE, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, C.RELEASE,
+    // Hold mosaic: flickering static bar using held blocks.
+    // Alternating left-col (0x35) and right-col (0x6A) — both valid mosaic codes.
+    // 0x35 = sixelCode([1,0,1,0,1,0]) left column lit; 0x6A = sixelCode([0,1,0,1,0,1]) right column lit.
+    b.put(20, 0, C.HOLD, C.MOS_WHITE, 0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, C.RELEASE,
                  C.ALPHA_WHITE, '       STATIC       ');
     // Concealed sub-row
     b.put(22, 0, C.ALPHA_MAGENTA, C.CONCEAL, 'PAGE 666 WAS NEVER OFFICIALLY MADE');
@@ -434,9 +450,9 @@ export function ghostStoryPages() {
     b.put(15, 0, C.ALPHA_GREEN, 'They never really switched it off.');
     // Flash the kicker
     b.put(17, 0, C.ALPHA_WHITE, C.FLASH, '    * PAGE 100 LIVES ON *   ');
-    // Hold mosaic tribute bar: checkerboard with held blocks
+    // Hold mosaic tribute bar: alternating left-col (0x35) and right-col (0x6A) — both valid mosaic codes.
     b.put(19, 0, C.HOLD, C.MOS_YELLOW,
-      0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, 0x55, 0x2a, C.RELEASE, C.ALPHA_WHITE);
+      0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, 0x35, 0x6A, C.RELEASE, C.ALPHA_WHITE);
     // Conceal: the final secret
     b.put(21, 0, C.ALPHA_RED, 'The engineer left one last message:');
     b.put(22, 0, C.ALPHA_WHITE, C.CONCEAL, '  TELETEXT IS FOREVER. - GRAHAM  ');
@@ -476,7 +492,17 @@ export function tickerPage(stories, live) {
 
   function toCodes36(text) {
     const codes = textToCodes(text.toUpperCase());
-    if (codes.length >= 36) return codes.slice(0, 36);
+    if (codes.length > 36) {
+      // Find the last space at or before position 33, leaving room for '...' (3 cells).
+      let cut = 33;
+      while (cut > 0 && codes[cut] !== 0x20) cut--;
+      // If no space found within 33 chars, hard-cut at 33.
+      const trimmed = (cut > 0 ? codes.slice(0, cut) : codes.slice(0, 33))
+        .filter((_, i, a) => !(codes[i] === 0x20 && i === a.length - 1)); // strip trailing space
+      const truncated = [...trimmed, 0x2e, 0x2e, 0x2e]; // append '...'
+      const result = truncated.slice(0, 36);
+      return [...result, ...new Array(36 - result.length).fill(0x20)];
+    }
     return [...codes, ...new Array(36 - codes.length).fill(0x20)];
   }
 

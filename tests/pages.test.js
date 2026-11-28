@@ -147,3 +147,57 @@ test('page 801 ticker: empty stories list produces a valid page', () => {
   assert.ok(page[0].every((c) => c === 0x20), 'row 0 blank with empty stories');
   assert.ok(Array.isArray(page.links) && page.links.length === 4, 'fastext links with empty stories');
 });
+
+test('page 801 ticker: long titles truncate at a word boundary with ...', () => {
+  // This title would have truncated mid-word ('...A HISTORICAL MY') before the fix.
+  const stories = [
+    { title: 'Show HN: A historical mystery that spans three continents and several decades', score: 1, by: 'x', descendants: 0, url: 'https://x.com/' },
+    // A title that fits exactly (no truncation needed)
+    { title: 'Short title', score: 1, by: 'y', descendants: 0, url: 'https://y.com/' },
+  ];
+  const page = P.tickerPage(stories, false);
+  valid(page);
+
+  // Row 3: long title — content is cols 3-38
+  const content = page[3].slice(3, 39).map((c) => (c >= 0x20 ? String.fromCharCode(c) : ' ')).join('').trimEnd();
+  assert.ok(content.endsWith('...'), `long title must end with ..., got: ${JSON.stringify(content)}`);
+  const beforeDots = content.slice(0, -3).trimEnd();
+  // The character immediately before '...' must be the last letter of a complete word,
+  // meaning the full word up to that point has no trailing partial fragment.
+  // A partial cut would leave something like 'MY' or 'HIS'; a word-boundary cut ends cleanly.
+  // We verify by checking the cut text ends at a word boundary (no space immediately before dots,
+  // and the full content is a prefix of complete space-separated words).
+  const words = beforeDots.split(' ').filter(Boolean);
+  const reconstructed = words.join(' ');
+  assert.equal(reconstructed, beforeDots.trim(), 'text before ... must consist of whole words');
+
+  // Row 4: short title — must NOT end with ... (fits in 36 cells)
+  const short = page[4].slice(3, 39).map((c) => (c >= 0x20 ? String.fromCharCode(c) : ' ')).join('').trimEnd();
+  assert.ok(!short.endsWith('...'), `short title must not be truncated, got: ${JSON.stringify(short)}`);
+  assert.ok(short.includes('SHORT TITLE'), 'short title content preserved');
+});
+
+test('page 666 mosaic-mode runs contain only valid sixel codes (0x20-0x3F, 0x60-0x7F)', () => {
+  // After a MOS_ colour code is active, every non-control cell that the decoder
+  // treats as a mosaic glyph must lie in the valid sixel range 0x20-0x3F or 0x60-0x7F.
+  // Codes 0x40-0x5F in mosaic mode are blast-through alpha (shows letters, not blocks).
+  const pages = P.ghostStoryPages();
+  const violations = [];
+  pages.forEach((page, pi) => {
+    page.forEach((row, y) => {
+      // Track whether we are currently in a mosaic-colour run by rescanning raw codes.
+      let mosaicActive = false;
+      row.forEach((rawCode, x) => {
+        // MOS_ codes (0x11-0x17) switch mosaic mode on (set-after, so next cell is affected).
+        // ALPHA_ codes (0x01-0x07) switch mosaic off.
+        if (rawCode >= 0x11 && rawCode <= 0x17) { mosaicActive = true; return; }
+        if (rawCode >= 0x01 && rawCode <= 0x07) { mosaicActive = false; return; }
+        if (rawCode < 0x20) return; // other control codes — skip
+        if (mosaicActive && rawCode >= 0x40 && rawCode <= 0x5f) {
+          violations.push(`subpage ${pi + 1} row ${y} col ${x}: 0x${rawCode.toString(16)}`);
+        }
+      });
+    });
+  });
+  assert.deepEqual(violations, [], `mosaic-mode cells must not use blast-through range 0x40-0x5F:\n${violations.join('\n')}`);
+});

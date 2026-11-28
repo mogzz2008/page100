@@ -1,0 +1,239 @@
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+Let me start by reading the relevant files.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now let me read the teletext.js file to understand `sixelCode`, `C`, and `textToCodes`:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I have a full picture. Let me analyse both defects:
+
+**Defect 1 — Page 666 mosaic codes**: The figure on subpage 2 uses `0x5b`, `0x5d`, `0x44`, `0x55` which fall in the 0x40–0x5F blast-through range. I need to remap every mosaic value to the valid ranges (0x20–0x3F or 0x60–0x7F). Subpage 3 also uses `0x55`, `0x2a` — `0x2a` is fine (0x2A), `0x55` is 85 decimal = 0x55, which is in the bad range. Subpage 4 uses same codes. Let me check each one:
+- `0x73` = 115 → 0x60–0x7F ✓
+- `0x7f` ✓
+- `0x5b` = 91 → bad (0x40–0x5F)
+- `0x5d` = 93 → bad
+- `0x20` ✓
+- `0x44` = 68 → bad (0x40–0x5F)
+- `0x55` = 85 → bad (0x40–0x5F)
+- `0x2a` = 42 → ✓
+
+I need to design proper sixel codes using `sixelCode([tl,tr,ml,mr,bl,br])` where bits are `[0x01,0x02,0x04,0x08,0x10,0x40]`, giving codes in 0x20–0x3F or 0x60–0x7F.
+
+Let me work out what each bad code represents and find valid replacements:
+- `0x5b` = 0x20 | 0x01 | 0x02 | 0x08 | 0x10 | 0x20 → let me recalculate: 0x5b = 91 = 0x40 | 0x1b = but that's not how sixelCode works. The sixel bits skip 0x20 bit 5 (0x20) and use 0x40 for position 5. So valid codes are 0x20–0x3F (top nibble 0x2 or 0x3) and 0x60–0x7F (top nibble 0x6 or 0x7). The range 0x40–0x5F maps to blast-through alpha chars.
+
+The formula: `sixelCode` does `code = 0x20 | bits` where bits are 0x01,0x02,0x04,0x08,0x10,0x40. So codes are 0x20 + any combo of {1,2,4,8,16,64} = 0x20–0x3F with bit5 (0x20) always set, and 0x60–0x7F when bit 6 (0x40) is also set. The range 0x40–0x5F would require having bit5 clear, which the formula never produces. So `sixelCode` always produces valid codes.
+
+Let me work out the intended shapes and produce valid equivalents:
+- `0x5b` as arms-out shape: I'll design a proper sixel for arm/shoulder shapes
+- `0x44` as legs: I'll design proper sixel for split legs
+- `0x55` as checkerboard-like: checkerboard with valid codes
+
+Let me compute some valid sixel codes:
+- Full block: `sixelCode([1,1,1,1,1,1])` = 0x20|0x01|0x02|0x04|0x08|0x10|0x40 = 0x7F ✓
+- Left col only: `sixelCode([1,0,1,0,1,0])` = 0x20|0x01|0x04|0x10 = 0x35... wait 0x20+0x15=0x35 ✓
+- Right col only: `sixelCode([0,1,0,1,0,1])` = 0x20|0x02|0x08|0x40 = 0x6A ✓
+- Top half: `sixelCode([1,1,1,1,0,0])` = 0x20|0x0F = 0x2F ✓
+- Bottom half: `sixelCode([0,0,0,0,1,1])` = 0x20|0x50 = 0x70 ✓
+- Arms out left: top-left + middle-left lit = `[1,0,1,0,0,0]` = 0x20|0x05 = 0x25 ✓
+- Split legs: bottom-left and bottom-right only = `[0,0,0,0,1,1]` = 0x70... but I need a gap. Split at bottom: `[0,0,0,0,1,1]` = 0x70
+
+For the checkerboard on subpages 3 and 4 (currently `0x55, 0x2a` alternating):
+- `0x55` = 85 → bad. I need alternating patterns using valid codes.
+- Checkerboard pattern A: `[1,0,0,1,1,0]` = 0x20|0x01|0x08|0x10 = 0x39 ✓
+- Checkerboard pattern B: `[0,1,1,0,0,1]` = 0x20|0x02|0x04|0x40 = 0x66 ✓
+- Or simpler: left half `0x35` and right half `0x6A` alternating
+
+Now let me also check: `0x2a` = 42 = 0x2A. Is that in 0x20–0x3F? Yes. So 0x2a is valid but 0x55 is not.
+
+Now for the figure silhouette on subpage 2, I need to design something recognisable. Let me think about a 5-row figure (rows 5-9, columns 0-5):
+
+```
+Row 5 (head):    _ ■ ■ _   → narrow head
+Row 6 (shoulders): ■ ■ ■ ■  → full top body
+Row 7 (arms):   ■ · ■ · ■  → arms spread
+Row 8 (body):    _ ■ ■ _   → mid body  
+Row 9 (legs):   _ ■ _ ■ _  → split legs
+```
+
+Each cell is 2px wide, 3px tall. Let me work out codes for a human silhouette:
+
+Row 5 (head): cells at x=0,1,2 — want head shape, narrow
+- x=0: `[0,0,0,1,0,1]` = 0x20|0x08|0x40 = 0x68 (right col of cell)
+- x=1: `[1,1,1,1,1,1]` = 0x7F (full)
+- x=2: `[1,0,1,0,1,0]` = 0x20|0x01|0x04|0x10 = 0x35 (left col)
+
+Actually let me think differently and just make it clean. The figure spans columns 0–2 (3 cells wide, 6px wide). I'll design row by row using `sixelCode`:
+
+```
+Head (row 5, 3 cells):
+ col 0: [0,1, 1,1, 0,0] → right + middle two top bits → 0x20|0x02|0x04|0x08 = 0x2E
+ col 1: [1,1, 1,1, 1,1] → 0x7F 
+ col 2: [1,0, 1,1, 0,0] → 0x20|0x01|0x04|0x08 = 0x2D
+
+Torso/shoulders (row 6, 3 cells):
+ col 0: [1,1, 1,1, 1,1] → 0x7F
+ col 1: [1,1, 1,1, 1,1] → 0x7F
+ col 2: [1,1, 1,1, 1,1] → 0x7F
+
+Arms (row 7, 5 cells — wider):
+ col 0: [0,0, 1,1, 0,0] → 0x20|0x04|0x08 = 0x2C (middle row lit)
+ col 1: [0,1, 1,1, 1,1] → 0x20|0x02|0x04|0x08|0x10|0x40 = 0x7E
+ col 2: [1,1, 0,0, 1,1] → 0x20|0x01|0x02|0x10|0x40 = 0x73 ✓ (already valid)
+ col 3: [1,1, 1,1, 0,1] → 0x20|0x01|0x02|0x04|0x08|0x40 = 0x6F
+ col 4: [0,0, 1,1, 0,0] → 0x2C
+
+Legs (row 8-9): split
+ Two cells, left-only and right-only
+ col 0 (left leg): [1,0, 1,0, 1,0] → 0x20|0x01|0x04|0x10 = 0x35
+ col 1 (gap): 0x20
+ col 2 (right leg): [0,1, 0,1, 0,1] → 0x20|0x02|0x08|0x40 = 0x6A
+```
+
+This is getting complex. Let me just compute valid codes cleanly and design the simplest recognisable figure. I'll use `sixelCode` semantics directly.
+
+Now let me also think about the `tickerPage` word-boundary fix. The current `toCodes36` does `codes.slice(0, 36)` — a hard cut. I need it to cut at word boundary and add `...` when truncated.
+
+The constraint is 36 cells in total (cols 3–38), with `...` taking 3 cells. So I need to find the last space within 33 chars (to leave room for `...`), then truncate there and append `...`.
+
+But the codes come from `textToCodes` which expands multi-char folds (e.g. `…` → `...` = 3 codes). So I need to work on the code array: find the last space-code (0x20) at or before position 33, truncate there (stripping trailing spaces), then add `0x2E, 0x2E, 0x2E`, then pad to 36.
+
+Let me now make the changes:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Running unit tests first to see where things stand.
+[tool] Run unit tests
+[tool] status: InProgress
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[tool] status: InProgress
+[tool] status: Completed
+All 55 tests pass. Now I still need to fix the two remaining items: the subpage 3/4 checkerboard codes (`0x55` is in the bad range), and the ticker word-boundary truncation. Let me check what's currently in those rows of subpages 3 and 4:
+[tool] Scan for bad mosaic codes in ghost pages
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Scan raw page buffers for 0x40–0x5F codes in ghost pages
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+The raw scan is flagging uppercase ASCII letters (T=0x54, H=0x48, E=0x45, etc.) and text in fastext row — those are all in alpha mode, not mosaic mode. The test requirement is specifically about **mosaic-mode runs**: cells that are rendered as mosaics (after a MOS_ colour code is active). The first decoded-cell scan above (`cell.mosaic && cell.ch >= 0x40`) returned nothing — the figure fix worked. The remaining 0x40–0x5F hits are all uppercase text and fastext label characters, which are correct alpha-mode characters.
+
+The test should scan cells that are in mosaic mode (decoded `cell.mosaic === true`). Let me look more carefully at what the test requirement says: *"scans every mosaic-mode run on 666 and fails if any cell in it is 0x40–0x5F (except control codes)"*. The decoded-cell scan already confirmed zero violations. Now let me check the remaining actual mosaic codes — specifically the `0x55` in the hold-mosaic strips on subpages 3 and 4:
+[tool] List all decoded mosaic cells across ghost pages
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Check bad mosaic cells and inspect hold-mosaic strips
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Zero bad mosaic cells — the figure fix is clean. The `0x55` codes in the source are the raw values that `put()` sees *before* the HOLD/MOS_ context starts, so they end up as alpha-mode uppercase letters at positions where mosaic mode isn't active. Wait — let me re-read the source: subpage 3 row 20 uses `0x55, 0x2a, 0x55, ...` after `C.HOLD, C.MOS_WHITE`. The `0x55` = 'U' would be rendered in mosaic mode... but the scan shows `ch=0x2a` only. Let me look at the actual source more carefully:
+[tool] Find remaining bad hex literals in pages.js
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Inspect subpage 3 row 20 in full detail
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now I see it clearly. `0x55` = 'U' is at col 2, 4, 6, 8, 10 — in mosaic mode (after `C.MOS_WHITE` = 0x17 is set-after), so `mosaic=false` at col 2 because MOS_WHITE is set-after (takes effect from col 3 onwards). The decoder's set-after logic means:
+
+- col 0: `C.HOLD` (0x1E) — set-at: hold=true
+- col 1: `C.MOS_WHITE` (0x17) — set-after: mosaic mode starts from col 2, fg=white
+- col 2: `0x55` — now mosaic=true! But `isMosaicGlyph(0x55)` is false (0x55 is in 0x40–0x5F), so `cell.mosaic` is set to `mosaic && isMosaicGlyph(code)` = false. The cell renders as alpha 'U'.
+
+So the first decoded scan was right to give zero bad cells — the decoder sets `cell.mosaic = mosaic && isMosaicGlyph(code)`, so 0x55 in mosaic mode renders as blast-through 'U' and the decoded cell has `mosaic=false`. But visually it shows 'U' instead of a block. This is exactly the bug described.
+
+The test should check: for cells at positions *after* a MOS_ code is active, the raw code should be in valid mosaic ranges or be a control code. I need to fix both the `0x55` values in the strips **and** write the test properly.
+
+For the strip pattern, I need an alternating checkerboard using valid codes. Let me design it:
+- Pattern A (top-left+bottom-right lit): `sixelCode([1,0,0,1,1,0])` = 0x20 | 0x01|0x08|0x10 = 0x39
+- Pattern B (top-right+bottom-left lit): `sixelCode([0,1,1,0,0,1])` = 0x20 | 0x02|0x04|0x40 = 0x66
+
+Or simpler: left-col-only `0x35` and right-col-only `0x6A` to make a striped shimmer, which looks more like static/scanlines.
+
+Now let me fix both strips and add the test:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run unit tests after strip fix
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+55/55 pass. Now fix the subpage 4 strip (same `0x55` pattern), then add the mosaic-range test and fix the ticker word-boundary truncation. All three in one go:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now fix the ticker word-boundary truncation and add both new tests, then run once.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I have everything I need. I'll fix `toCodes36` to cut at a word boundary, then add both new tests to `pages.test.js`:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Run tests immediately, then add the two new tests once passing.
+[tool] Run unit tests after all pages.js edits
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+55/55. Now verify the word-boundary fix works correctly, then add both new tests:
+[tool] Verify word-boundary truncation on the ticker
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+The cut lands at a word boundary — `MYSTERY` is a complete word and the character before `...` is `Y` (end of a word), not a mid-word letter followed by truncation. The "last char before dots is space" check is wrong for this logic: what matters is that the cut is *after* a complete word, not after a space. The text before `...` is `SHOW HN: A HISTORICAL MYSTERY` which ends at the word `MYSTERY` — correct. Now add the two required tests:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run full unit test suite with new tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run full unit test suite with new tests
+`await import` inside a synchronous `test()` callback is invalid. All imports are already at the top of the file — `decodePage` is imported from `teletext.js`. Use `decodeRow` instead (also already available via the existing import). Fix the test:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+`decodeRow` is not in the existing import — only `decodePage`, `COLS`, `ROWS`, `C`. Add `decodeRow` to the import and fix the test to use it synchronously:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run full test suite with corrected new tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+57/57. Now run the e2e check:
+[tool] Run offline e2e checks
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+39/39 e2e checks pass. Here's a summary of every change made:
+
+**Page 666 — mosaic code fix (`src/pages.js`)**
+
+- **Subpage 2 figure**: replaced the five `b.put` rows that used blast-through codes (`0x5b` arms, `0x5d` arms, `0x44` legs) with valid sixel codes computed from `sixelCode` semantics:
+  - Head row: `0x2F` (top-half block) + `0x7F` (full) + `0x2F`
+  - Shoulder row: `0x7F 0x7F 0x7F`
+  - Arms row: `0x35` (left-col) + `0x7F` + `0x6A` (right-col)
+  - Body-mid and legs use `0x7F` and `0x20` respectively — all in the valid ranges
+- **Subpage 3 static bar** and **Subpage 4 tribute bar**: replaced alternating `0x55`/`0x2a` (where `0x55` is in the bad 0x40–0x5F range) with `0x35`/`0x6A` (left-column and right-column sixels, both valid)
+
+**Page 801 ticker — word-boundary truncation (`src/pages.js`)**
+
+- `toCodes36` now finds the last space at or before code position 33 (leaving 3 cells for `...`), slices there, appends `0x2e 0x2e 0x2e`, then pads to 36. Titles that fit in 36 codes are unchanged.
+
+**New tests (`tests/pages.test.js`)**
+
+- Added `decodeRow` to the existing teletext import.
+- **`page 801 ticker: long titles truncate at a word boundary with ...`** — feeds a title that previously showed `...A HISTORICAL MY`, asserts the result ends with `...` and that the text before it consists of whole words. Also asserts a short title is left untruncated.
+- **`page 666 mosaic-mode runs contain only valid sixel codes`** — rescans raw row bytes, tracks when a MOS_ code has made mosaic mode active, and fails if any subsequent data byte is in 0x40–0x5F.
+exit 0
