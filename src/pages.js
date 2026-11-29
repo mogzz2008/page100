@@ -182,9 +182,138 @@ export function elevatorPages(outages, live) {
       b.put(y + 1, 2, C.ALPHA_WHITE, fit(`${o.reason || 'Repair'}. Back ${shortDate(o.back)}`, 37));
     });
     footer(b, live, 'MTA ENE feed');
-    fastext(b, [['SUBWAY', 300], ['HISTORY', 500], ['WEATHER', 400], ['INDEX', 100]]);
+    fastext(b, [['DETOURS', 320], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]);
     pages.push(b.build());
   }
+  return pages;
+}
+
+/** Step-free detour pages (page 320). One or more physical subpages per outage. */
+export function detourPages(detours, live) {
+  const pages = [];
+
+  if (!detours || !detours.length) {
+    // Empty state: every lift is running
+    const b = new PageBuilder();
+    masthead(b, 'STEP-FREE DETOURS', C.ALPHA_CYAN, C.ALPHA_BLUE, '1/1');
+    b.put(4, 0, C.ALPHA_GREEN, 'EVERY LIFT IS RUNNING.');
+    b.put(5, 0, C.ALPHA_WHITE, 'No ADA elevator outages right now.');
+    b.put(7, 0, C.ALPHA_CYAN, 'Check back for the latest status.');
+    footer(b, live);
+    fastext(b, [['ELEVATORS', 310], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]);
+    pages.push(b.build());
+    return pages;
+  }
+
+  const total = detours.length;
+
+  detours.forEach((d, di) => {
+    // Normalise alt-route: flatten \n\n paragraph breaks to a single space
+    const rawAlt = (d.altRoute || '').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+    const altLines = rawAlt ? wrap(rawAlt, 38) : [];
+
+    const BODY_FIRST = 11; // rows 10-20 on first subpage
+    const BODY_CONT  = 12; // rows 9-20 on continuation subpages
+
+    // Slice alt-route text into chunks for each physical subpage
+    const chunks = [];
+    if (altLines.length <= BODY_FIRST) {
+      chunks.push(altLines);
+    } else {
+      chunks.push(altLines.slice(0, BODY_FIRST));
+      let rest = altLines.slice(BODY_FIRST);
+      while (rest.length > 0) {
+        chunks.push(rest.slice(0, BODY_CONT));
+        rest = rest.slice(BODY_CONT);
+      }
+    }
+
+    // Write the common header rows 4-7 onto a builder
+    function writeHeader(b, isContinuation) {
+      b.put(4, 0, C.ALPHA_YELLOW, fit(d.station, 24), C.ALPHA_CYAN, fit(d.lines, 12, 'right'));
+      const servLines = wrap(d.serving || '', 38);
+      b.put(5, 0, C.ALPHA_WHITE, fit(servLines[0] || '', 38));
+      if (servLines[1]) b.put(6, 0, C.ALPHA_WHITE, fit(servLines[1], 38));
+      b.put(7, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(d.back)}  REASON: ${d.reason || 'TBC'}`, 38));
+      if (isContinuation) {
+        b.put(8, 0, C.ALPHA_MAGENTA, '...CONTINUED');
+      }
+    }
+
+    chunks.forEach((chunk, ci) => {
+      const b = new PageBuilder();
+      const counter = chunks.length > 1
+        ? `${di + 1}${ci === 0 ? '' : '+'}/${total}`
+        : `${di + 1}/${total}`;
+      masthead(b, 'STEP-FREE DETOURS', C.ALPHA_CYAN, C.ALPHA_BLUE, counter);
+
+      writeHeader(b, ci > 0);
+
+      if (ci === 0) {
+        // First subpage: DETOUR label on row 9, text from row 10
+        if (!d.hasEquipRecord) {
+          b.put(9, 0, C.ALPHA_YELLOW, 'NO DETOUR INFO - SEE P.310');
+        } else if (!rawAlt) {
+          b.put(9, 0, C.ALPHA_YELLOW, 'NO ALT ROUTE PROVIDED');
+        } else {
+          b.put(9, 0, C.ALPHA_GREEN, 'DETOUR:');
+          chunk.forEach((line, j) => b.put(10 + j, 0, C.ALPHA_WHITE, line));
+        }
+        // Next ADA stations on rows 22-23
+        let nextRow = 22;
+        if (d.nextNorth) b.put(nextRow++, 0, C.ALPHA_CYAN, fit(`NEXT ADA NORTH: ${d.nextNorth}`, 38));
+        if (d.nextSouth) b.put(nextRow,   0, C.ALPHA_CYAN, fit(`NEXT ADA SOUTH: ${d.nextSouth}`, 38));
+      } else {
+        // Continuation: text from row 9
+        chunk.forEach((line, j) => b.put(9 + j, 0, C.ALPHA_WHITE, line));
+      }
+
+      footer(b, live);
+      fastext(b, [['ELEVATORS', 310], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]);
+      pages.push(b.build());
+    });
+  });
+
+  return pages;
+}
+
+/** Planned elevator outage pages (page 321). Five entries per subpage. */
+export function upcomingPages(outages, live) {
+  const pages = [];
+
+  if (!outages || !outages.length) {
+    const b = new PageBuilder();
+    masthead(b, 'PLANNED OUTAGES', C.ALPHA_YELLOW, C.ALPHA_BLUE, '1/1');
+    b.put(4, 0, C.ALPHA_GREEN, 'NO PLANNED OUTAGES RIGHT NOW.');
+    footer(b, live);
+    fastext(b, [['ELEVATORS', 310], ['DETOURS', 320], ['SUBWAY', 300], ['INDEX', 100]]);
+    pages.push(b.build());
+    return pages;
+  }
+
+  const PER = 5;
+  const total = Math.ceil(outages.length / PER);
+
+  for (let p = 0; p < total; p++) {
+    const b = new PageBuilder();
+    masthead(b, 'PLANNED OUTAGES', C.ALPHA_YELLOW, C.ALPHA_BLUE, `${p + 1}/${total}`);
+    b.put(4, 0, C.ALPHA_WHITE, fit('STATION', 22) + fit('LINES', 8) + fit('START', 8));
+
+    const slice = outages.slice(p * PER, p * PER + PER);
+    slice.forEach((o, i) => {
+      const y = 5 + i * 4;
+      b.put(y, 0, C.ALPHA_YELLOW, fit(o.station, 22), C.ALPHA_CYAN, fit(o.lines, 8), C.ALPHA_WHITE, fit(shortDate(o.start), 8));
+      const servLines = wrap(o.serving || '', 37);
+      b.put(y + 1, 0, C.ALPHA_WHITE, fit(servLines[0] || '', 37));
+      b.put(y + 2, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(o.back)}  ${(o.reason || '').slice(0, 16)}`, 38));
+    });
+
+    b.put(22, 0, C.ALPHA_CYAN, `${outages.length} PLANNED ADA ELEVATOR OUTAGES`);
+    footer(b, live);
+    fastext(b, [['ELEVATORS', 310], ['DETOURS', 320], ['SUBWAY', 300], ['INDEX', 100]]);
+    pages.push(b.build());
+  }
+
   return pages;
 }
 

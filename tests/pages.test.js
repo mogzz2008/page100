@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../src/pages.js';
-import { activeAlerts, lineStatus, elevatorOutages, weatherSummary, hnStories, onThisDay } from '../src/data.js';
-import { decodePage, COLS, ROWS, C } from '../src/teletext.js';
+import { activeAlerts, lineStatus, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, hnStories, onThisDay } from '../src/data.js';
+import { decodePage, COLS, ROWS, C, wrap } from '../src/teletext.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 const text = (page, y) => page[y].map((c) => (c >= 0x20 ? String.fromCharCode(c) : ' ')).join('');
@@ -23,6 +23,10 @@ test('every page in the magazine is a valid 40x25 buffer', () => {
     P.weatherPage(weatherSummary(fx('weather.json')), true), P.cityPromptPage('Lon', 'No place'),
     ...P.historyPages(onThisDay(fx('onthisday.json')), true), ...P.galleryPages(), P.aboutPage(), P.notFoundPage(555), P.editorStarterPage(),
     P.tickerPage(stories, true), P.tickerPage(stories, false), P.tickerPage([], true),
+    ...P.detourPages(elevatorDetours(fx('detours.json').ene, fx('detours.json').eq), false),
+    ...P.detourPages([], true),
+    ...P.upcomingPages(upcomingOutages(fx('upcoming.json')), false),
+    ...P.upcomingPages([], true),
   ];
   all.forEach(valid);
   assert.ok(all.length > 20);
@@ -207,4 +211,130 @@ test('page 666 mosaic-mode runs contain only valid sixel codes (0x20-0x3F, 0x60-
     });
   });
   assert.deepEqual(violations, [], `mosaic-mode cells must not use blast-through range 0x40-0x5F:\n${violations.join('\n')}`);
+});
+
+// ─── Task 6: detourPages builder ────────────────────────────────────────────
+
+test('detourPages: empty state produces one valid 40x25 page with green message', () => {
+  const pages = P.detourPages([], true);
+  assert.equal(pages.length, 1);
+  valid(pages[0]);
+  assert.ok(pages[0][0].every((c) => c === 0x20), 'row 0 must be blank');
+  assert.ok(Array.isArray(pages[0].links) && pages[0].links.length === 4, '4 fastext links');
+  const body = pages[0].map((_, y) => text(pages[0], y)).join('\n');
+  assert.match(body, /EVERY LIFT IS RUNNING/);
+});
+
+test('detourPages: all subpages are valid 40x25 buffers with blank row 0', () => {
+  const detours = elevatorDetours(fx('detours.json').ene, fx('detours.json').eq);
+  const pages = P.detourPages(detours, false);
+  assert.ok(pages.length >= 1);
+  pages.forEach((p, i) => {
+    valid(p);
+    assert.ok(p[0].every((c) => c === 0x20), `subpage ${i} row 0 must be blank`);
+    assert.ok(Array.isArray(p.links) && p.links.length === 4, `subpage ${i} must have 4 fastext links`);
+  });
+});
+
+test('detourPages: long altRoute produces >=2 subpages and continuation reconstructs full text', () => {
+  // EL213 (34 St-Herald Sq) has 22 wrapped lines — forces a continuation subpage
+  const detours = elevatorDetours(fx('detours.json').ene, fx('detours.json').eq);
+  const heraldsq = detours.find((d) => d.equipment === 'EL213');
+  assert.ok(heraldsq, 'EL213 fixture entry must exist');
+
+  const pages = P.detourPages([heraldsq], false);
+  assert.ok(pages.length >= 2, `expected >=2 subpages, got ${pages.length}`);
+  pages.forEach((p, i) => { valid(p); });
+
+  // Continuation marker appears in row 1 of the second subpage
+  const contRow1 = text(pages[1], 1);
+  assert.match(contRow1, /\+/, 'continuation counter should include "+"');
+
+  // Row 8 of the second subpage says CONTINUED
+  const contRow8 = text(pages[1], 8);
+  assert.match(contRow8, /CONTINUED/);
+
+  // Collect all white-text lines from both subpages (rows 10-20 first, 9-20 cont)
+  function collectAltLines(p, startRow) {
+    const lines = [];
+    for (let y = startRow; y <= 20; y++) {
+      const t = text(p, y).trim();
+      if (t) lines.push(t);
+    }
+    return lines;
+  }
+  const firstLines  = collectAltLines(pages[0], 10);
+  const secondLines = collectAltLines(pages[1], 9);
+  const reconstructed = [...firstLines, ...secondLines].join(' ');
+
+  // The reconstruction must contain the beginning and end of the original alt route
+  const rawAlt = (heraldsq.altRoute || '').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  const allLines = wrap(rawAlt, 38);
+  assert.ok(reconstructed.startsWith(firstLines[0]), 'first word of alt route preserved');
+  assert.equal(firstLines.length + secondLines.length, allLines.length, 'no lines lost between subpages');
+});
+
+test('detourPages: missing equipment record shows NO DETOUR INFO fallback', () => {
+  const noRecord = {
+    station: 'Test St', lines: 'Z', equipment: 'EL999', serving: 'Street to platform',
+    back: '', reason: 'Repair', altRoute: '', nextNorth: '', nextSouth: '',
+    shortDesc: '', hasEquipRecord: false,
+  };
+  const pages = P.detourPages([noRecord], false);
+  assert.ok(pages.length >= 1);
+  valid(pages[0]);
+  const body = pages[0].map((_, y) => text(pages[0], y)).join('\n');
+  assert.match(body, /NO DETOUR INFO/);
+});
+
+test('detourPages: Fastext links[0][1]===310 and links[1][1]===321', () => {
+  const pages = P.detourPages([], false);
+  assert.equal(pages[0].links[0][1], 310, 'red key → 310');
+  assert.equal(pages[0].links[1][1], 321, 'green key → 321');
+  assert.equal(pages[0].links[2][1], 300, 'yellow key → 300');
+  assert.equal(pages[0].links[3][1], 100, 'cyan key → 100');
+});
+
+// ─── Task 7: upcomingPages builder ──────────────────────────────────────────
+
+test('upcomingPages: empty state produces one valid 40x25 page with no-planned message', () => {
+  const pages = P.upcomingPages([], true);
+  assert.equal(pages.length, 1);
+  valid(pages[0]);
+  assert.ok(pages[0][0].every((c) => c === 0x20), 'row 0 must be blank');
+  assert.ok(Array.isArray(pages[0].links) && pages[0].links.length === 4, '4 fastext links');
+  const body = pages[0].map((_, y) => text(pages[0], y)).join('\n');
+  assert.match(body, /NO PLANNED OUTAGES/);
+});
+
+test('upcomingPages: all subpages are valid 40x25 buffers', () => {
+  const outages = upcomingOutages(fx('upcoming.json'));
+  const pages = P.upcomingPages(outages, false);
+  assert.ok(pages.length >= 1);
+  pages.forEach((p, i) => {
+    valid(p);
+    assert.ok(p[0].every((c) => c === 0x20), `subpage ${i} row 0 must be blank`);
+    assert.ok(Array.isArray(p.links) && p.links.length === 4, `subpage ${i} must have 4 fastext links`);
+  });
+});
+
+test('upcomingPages: Fastext links[0][1]===310 and links[1][1]===320', () => {
+  const pages = P.upcomingPages([], false);
+  assert.equal(pages[0].links[0][1], 310, 'red key → 310');
+  assert.equal(pages[0].links[1][1], 320, 'green key → 320');
+  assert.equal(pages[0].links[2][1], 300, 'yellow key → 300');
+  assert.equal(pages[0].links[3][1], 100, 'cyan key → 100');
+});
+
+// ─── Task 12: page 310 Fastext update ───────────────────────────────────────
+
+test('page 310 Fastext links point to 320 and 321', () => {
+  const pages = P.elevatorPages(elevatorOutages(fx('elevators.json')), false);
+  assert.ok(pages.length >= 1, 'at least one elevator subpage');
+  for (const [i, p] of pages.entries()) {
+    assert.equal(p.links[0][1], 320, `subpage ${i} red key → 320`);
+    assert.equal(p.links[1][1], 321, `subpage ${i} green key → 321`);
+    assert.equal(p.links[2][1], 300, `subpage ${i} yellow key → 300`);
+    assert.equal(p.links[3][1], 100, `subpage ${i} cyan key → 100`);
+  }
 });

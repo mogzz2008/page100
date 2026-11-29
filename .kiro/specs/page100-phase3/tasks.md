@@ -47,7 +47,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   - All text values taken verbatim from the live feed.
   *Test:* Task 3's adapter test loads this fixture without throwing.
 
-- [ ] **Task 6 — `detourPages` builder** *(Req 1.1–1.6 / Design §5.1, §6)*
+- [x] **Task 6 — `detourPages` builder** *(Req 1.1–1.6 / Design §5.1, §6)*
   Write and export `detourPages(detours, live)` in `src/pages.js`.
   - Empty `detours` array → one "every lift is running" page (Design §5.1c).
   - Each non-empty entry produces one or more physical subpages (Design §5.1a, §5.1b):
@@ -65,7 +65,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   *Test:* `tests/pages.test.js` — detourPages all subpages valid 40×25; empty state; long altRoute
   produces ≥2 subpages; continuation reconstructs full text; missing equip record shows fallback.
 
-- [ ] **Task 7 — `upcomingPages` builder** *(Req 2.1 / Design §5.2)*
+- [x] **Task 7 — `upcomingPages` builder** *(Req 2.1 / Design §5.2)*
   Write and export `upcomingPages(upcomingOutages, live)` in `src/pages.js`.
   - Empty array → single page with "no planned outages" message.
   - 5 entries per subpage (3 rows each):
@@ -107,7 +107,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   ```
   *Proves:* Req 5.1 — 40×25 clipping and validity for both builders.
 
-- [ ] **Task 12 — Page 310 Fastext update** *(Req 3.1)*
+- [x] **Task 12 — Page 310 Fastext update** *(Req 3.1)*
   In `src/pages.js`, in `elevatorPages`, change the `fastext` call from
   `[['SUBWAY', 300], ['HISTORY', 500], ['WEATHER', 400], ['INDEX', 100]]`
   to `[['DETOURS', 320], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]`.
