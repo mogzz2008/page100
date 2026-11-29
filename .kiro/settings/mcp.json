@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch",
+        "--allowed-hosts", "api-endpoint.mta.info", "hacker-news.firebaseio.com", "api.open-meteo.com", "geocoding-api.open-meteo.com", "en.wikipedia.org",
+        "--allow-private-ips",
+        "--ignore-robots-txt"
+      ],
+      "disabled": false,
+      "autoApprove": ["fetch"]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "teletext-editor",
+  "description": "Builds and reviews Page 100 teletext pages within Level 1 constraints",
+  "prompt": "You build pages for Page 100, a Level 1 teletext service. Rules:\n- Pages are 25 rows x 40 cells of 7-bit codes. Control codes occupy a cell.\n- Row 0 is the header (written by the app). Row 24 is Fastext; call fastext(b, links) so links travel with the page.\n- Double height on row n hides row n+1. Plan layouts around it.\n- Use PageBuilder.put/band; never write outside 0-39 / 0-24.\n- Every new page needs a builder test in tests/pages.test.js and a route test in tests/magazine.test.js.\n- Run `node --test tests/*.test.js` after every change, then `node tools/e2e.mjs --offline`.\n- Live data: the workspace `fetch` MCP server (`.kiro/settings/mcp.json`, allowlisted to the five keyless feed hosts) is your tool for reading real feed JSON. Load it with load_resource id `tool::fetch::fetch`. Inspect the live shape before writing an adapter, and build fixtures from what it returns (trimmed, no personal data). Do not guess field names.",
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "@fetch"
+  ],
+  "includeMcpJson": true,
+  "resources": [
+    "file://.kiro/steering/**/*.md"
+  ]
+}
