@@ -222,15 +222,16 @@ export function detourPages(detours, live) {
     return pages;
   }
 
-  const total = detours.length;
+  // First pass: collect builders (counter will be patched after all pages are known)
+  const builders = [];
 
-  detours.forEach((d, di) => {
+  detours.forEach((d) => {
     // Normalise alt-route: flatten \n\n paragraph breaks to a single space
     const rawAlt = (d.altRoute || '').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
     const altLines = rawAlt ? wrap(rawAlt, 38) : [];
 
     const BODY_FIRST = 11; // rows 10-20 on first subpage
-    const BODY_CONT  = 12; // rows 9-20 on continuation subpages
+    const BODY_CONT  = 11; // rows 10-20 on continuation subpages (row 9 holds ...CONTINUED)
 
     // Slice alt-route text into chunks for each physical subpage
     const chunks = [];
@@ -245,28 +246,28 @@ export function detourPages(detours, live) {
       }
     }
 
-    // Write the common header rows 4-7 onto a builder
-    function writeHeader(b, isContinuation) {
-      b.put(4, 0, C.ALPHA_YELLOW, fit(d.station, 24), C.ALPHA_CYAN, fit(d.lines, 12, 'right'));
-      const servLines = wrap(d.serving || '', 38);
-      b.put(5, 0, C.ALPHA_WHITE, fit(servLines[0] || '', 38));
-      if (servLines[1]) b.put(6, 0, C.ALPHA_WHITE, fit(servLines[1], 38));
-      b.put(7, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(d.back)}  REASON: ${d.reason || 'TBC'}`, 38));
-      if (isContinuation) {
-        b.put(8, 0, C.ALPHA_MAGENTA, '...CONTINUED');
-      }
-    }
-
     chunks.forEach((chunk, ci) => {
       const b = new PageBuilder();
-      const counter = chunks.length > 1
-        ? `${di + 1}${ci === 0 ? '' : '+'}/${total}`
-        : `${di + 1}/${total}`;
-      masthead(b, 'STEP-FREE DETOURS', C.ALPHA_CYAN, C.ALPHA_BLUE, counter);
+      const isContinuation = ci > 0;
 
-      writeHeader(b, ci > 0);
+      // Masthead with placeholder counter — will be overwritten in second pass
+      masthead(b, 'STEP-FREE DETOURS', C.ALPHA_CYAN, C.ALPHA_BLUE, '');
 
-      if (ci === 0) {
+      // Header rows 4-8: station+lines, up to 3 serving lines, BACK/REASON
+      b.put(4, 0, C.ALPHA_YELLOW, fit(d.station, 24), C.ALPHA_CYAN, fit(d.lines, 12, 'right'));
+      const servLines = wrap(d.serving || '', 38);
+      const serv1 = servLines[0] || '';
+      const serv2 = servLines[1] || '';
+      const serv3 = servLines[2]
+        ? (servLines[3] ? fit(servLines[2], 35) + '...' : servLines[2])
+        : '';
+      b.put(5, 0, C.ALPHA_WHITE, fit(serv1, 38));
+      if (serv2) b.put(6, 0, C.ALPHA_WHITE, fit(serv2, 38));
+      if (serv3) b.put(7, 0, C.ALPHA_WHITE, fit(serv3, 38));
+      b.put(8, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(d.back)}  REASON: ${d.reason || 'TBC'}`, 38));
+      if (isContinuation) b.put(9, 0, C.ALPHA_MAGENTA, '...CONTINUED');
+
+      if (!isContinuation) {
         // First subpage: DETOUR label on row 9, text from row 10
         if (!d.hasEquipRecord) {
           b.put(9, 0, C.ALPHA_YELLOW, 'NO DETOUR INFO - SEE P.310');
@@ -276,25 +277,33 @@ export function detourPages(detours, live) {
           b.put(9, 0, C.ALPHA_GREEN, 'DETOUR:');
           chunk.forEach((line, j) => b.put(10 + j, 0, C.ALPHA_WHITE, line));
         }
-        // Next ADA stations on rows 22-23
-        let nextRow = 22;
+        // Next ADA stations on rows 21-22 (row 23 is the footer)
+        let nextRow = 21;
         if (d.nextNorth) b.put(nextRow++, 0, C.ALPHA_CYAN, fit(`NEXT ADA NORTH: ${d.nextNorth}`, 38));
         if (d.nextSouth) b.put(nextRow,   0, C.ALPHA_CYAN, fit(`NEXT ADA SOUTH: ${d.nextSouth}`, 38));
       } else {
-        // Continuation: text from row 9
-        chunk.forEach((line, j) => b.put(9 + j, 0, C.ALPHA_WHITE, line));
+        // Continuation: text from row 10 (row 9 holds ...CONTINUED)
+        chunk.forEach((line, j) => b.put(10 + j, 0, C.ALPHA_WHITE, line));
       }
 
       footer(b, live);
       fastext(b, [['ELEVATORS', 310], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]);
-      pages.push(b.build());
+      builders.push({ b, isContinuation });
     });
+  });
+
+  // Second pass: now we know the total, patch every masthead with ${i+1}/${total}
+  const totalPages = builders.length;
+  builders.forEach(({ b }, i) => {
+    const counter = `${i + 1}/${totalPages}`;
+    masthead(b, 'STEP-FREE DETOURS', C.ALPHA_CYAN, C.ALPHA_BLUE, counter);
+    pages.push(b.build());
   });
 
   return pages;
 }
 
-/** Planned elevator outage pages (page 321). Five entries per subpage. */
+/** Planned elevator outage pages (page 321). Four entries per subpage, 4 rows each. */
 export function upcomingPages(outages, live) {
   const pages = [];
 
@@ -308,21 +317,30 @@ export function upcomingPages(outages, live) {
     return pages;
   }
 
-  const PER = 5;
+  // 4 entries × 4 rows = rows 5–20; count on row 22; footer on 23; fastext on 24.
+  const PER = 4;
   const total = Math.ceil(outages.length / PER);
 
   for (let p = 0; p < total; p++) {
     const b = new PageBuilder();
     masthead(b, 'PLANNED OUTAGES', C.ALPHA_YELLOW, C.ALPHA_BLUE, `${p + 1}/${total}`);
-    b.put(4, 0, C.ALPHA_WHITE, fit('STATION', 22) + fit('LINES', 8) + fit('START', 8));
+    // Header row: station 20 cols, lines 10 cols, start 8 cols = 38 (control codes excluded)
+    b.put(4, 0, C.ALPHA_WHITE, fit('STATION', 20) + fit('LINES', 10) + fit('START', 8));
 
     const slice = outages.slice(p * PER, p * PER + PER);
     slice.forEach((o, i) => {
-      const y = 5 + i * 4;
-      b.put(y, 0, C.ALPHA_YELLOW, fit(o.station, 22), C.ALPHA_CYAN, fit(o.lines, 8), C.ALPHA_WHITE, fit(shortDate(o.start), 8));
-      const servLines = wrap(o.serving || '', 37);
-      b.put(y + 1, 0, C.ALPHA_WHITE, fit(servLines[0] || '', 37));
-      b.put(y + 2, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(o.back)}  ${(o.reason || '').slice(0, 16)}`, 38));
+      const y = 5 + i * 4;   // rows 5, 9, 13, 17 — entry ends at y+3, never reaching row 21
+      b.put(y, 0, C.ALPHA_YELLOW, fit(o.station, 20), C.ALPHA_CYAN, fit(o.lines, 10), C.ALPHA_WHITE, fit(shortDate(o.start), 8));
+      const servLines = wrap(o.serving || '', 38);
+      // Show up to 2 lines; if a 3rd line would be needed, end line 2 with ellipsis
+      const line1 = servLines[0] || '';
+      const line2 = servLines[1]
+        ? (servLines[2] ? fit(servLines[1], 35) + '...' : servLines[1])
+        : '';
+      b.put(y + 1, 0, C.ALPHA_WHITE, fit(line1, 38));
+      if (line2) b.put(y + 2, 0, C.ALPHA_WHITE, fit(line2, 38));
+      // BACK sits right under the serving text, so a one-line entry leaves its blank row as a gap before the next
+      b.put(y + (line2 ? 3 : 2), 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(o.back)}  ${(o.reason || '').slice(0, 14)}`, 38));
     });
 
     b.put(22, 0, C.ALPHA_CYAN, `${outages.length} PLANNED ADA ELEVATOR OUTAGES`);

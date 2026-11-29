@@ -3,7 +3,7 @@
 **Honest scope.** Phase 1 (the decoder, feed adapters, editor, the `.kiro/` steering, specs, hooks and custom agent, and the
 original 39 + 30 tests) was written before any Kiro session. Phase 2 (`.kiro/specs/page100-phase2/`) was implemented in
 **Kiro CLI 3.7.0** (`kiro-cli chat --agent teletext-editor --trust-all-tools --no-interactive`, signed in with a Builder ID)
-on Fri Nov 27, 2026, one session per task, with the model set to Kiro's default `auto`. The Kiro IDE, Kiro Web and Kiro Crew were not used. No MCP servers were configured.
+on Fri Nov 27, 2026, one session per task, with the model set to Kiro's default `auto`. The Kiro IDE, Kiro Web and Kiro Crew were not used. Phase 2 used no MCP servers; phase 3 (below) added one.
 
 ## What each Kiro session did
 | # | Session (Kiro's own title) | Result |
@@ -33,3 +33,53 @@ Every session started with the three steering docs (`product.md`, `structure.md`
 - `docs/kiro-sessions/task1.txt` ... `task7.txt`: the CLI output of each run, with start/finish timestamps.
 - `docs/kiro-sessions/session-*.jsonl`: Kiro's own saved session event logs (messages, tool calls, hook invocations).
 - `git log`: one commit per task (`Phase 2 task N (Kiro): ...`).
+
+## Phase 3: step-free detours, built with Kiro CLI and the fetch MCP server (Sat Nov 28, 2026)
+Page 310 told riders *that* a lift was out, not what to do instead. The MTA's equipment feed carries the
+station's own advice (`alternativeroute`) and the nearest accessible stations, so phase 3 adds **page 320
+STEP-FREE DETOURS** (that advice, per outage, with continuation subpages) and **page 321 PLANNED OUTAGES**.
+
+**Who wrote what.** I wrote `.kiro/specs/page100-phase3/requirements.md`. Kiro wrote `design.md` and
+`tasks.md` (15 tasks) after reading the live feeds through MCP, then implemented the tasks over six CLI sessions
+(8:59-10:02 PM ET). I reviewed each step and sent findings back as spec tasks (16-19) rather than editing its code (the hand edits are listed below).
+
+**MCP server** (`.kiro/settings/mcp.json`): the reference `mcp-server-fetch` (run with `uvx`), auto-approved and
+limited by `--allowed-hosts` to the five API hosts the app already uses. Two flags need explaining:
+`--allow-private-ips`, because this sandbox's DNS resolves public hosts to a 198.18.x address that the server
+otherwise refuses (the host allow-list still applies); and `--ignore-robots-txt`, because the MTA API host answers
+`robots.txt` with 403. Kiro called `@fetch/fetch` **23 times** (4 in the spec session, 18 in tasks 1-5, 1 in tasks 6-12)
+to read `nyct_ene.json`, `nyct_ene_upcoming.json` and `nyct_ene_equipments.json`, and built the fixtures from
+those responses. I checked every fixture record against the live feeds: they are verbatim.
+
+**Agent.** The `teletext-editor` agent moved from Markdown to `.kiro/agents/teletext-editor.json`
+(`includeMcpJson: true`, tools `read`, `write`, `shell`, `@fetch`), because Kiro CLI 3.7 did not load MCP servers
+for the Markdown agent. Its prompt tells Kiro to load the fetch tool and not to guess field names.
+
+**Hooks, from Kiro's session logs** (`ContextualHookInvoked` events in `docs/kiro-sessions/phase3/*.jsonl`):
+*Unit tests on save* ran **31** times, the *40x25 geometry guard* **7** times, and *Keep fixtures honest* **3**
+times (it fires on `src/data.js`, which phase 3 touched). The test hook now runs `tools/hook-tests.mjs`, which
+also logs each result line, so the demo's terminal footage shows the hook's own pass/fail counts.
+The red-to-green moment in the video is real: in the tasks 6-12 session the test hook reported
+**52/53, 1 failing** after Kiro used `await import()` inside a synchronous test; Kiro read the failure, moved the
+import to the top of the file, and the hook went back to green (76/76 after the new tests). Kiro's own summary of
+that session credited the geometry guard with the catch; the log shows it was the test-on-save hook and Kiro's own
+test run.
+
+**What I corrected in review.**
+- The first spec draft said there were no current outages; Kiro had read a truncated response. I sent it back; Kiro
+  re-read the feed in pages (`start_index`) and fixed `design.md`.
+- Task 16: page 310 cut off return times after long reasons ("Back 29 NOV 06:0").
+- Tasks 17-19, from the rendered screenshots: page 321's fifth entry overprinted the footer, 320's masthead counter
+  disagreed with the subpage counter, and 320 cut the "serving" text mid-sentence. Kiro wrote failing tests first and
+  fixed all three, then ticked them. Its test for task 19 used a made-up record instead of the real fixture, so I added
+  one on the real fixture by hand. It failed and found two layout bugs, which I fixed by hand: continuation subpages
+  ran onto row 21 after "...CONTINUED" moved down a row, and "NEXT ADA SOUTH" was written on row 23, where the footer
+  then overwrote it. I also made the truncated serving line leave room for "...", since "…" folds to three G0 cells.
+- The session for tasks 8-16 stopped early after starting task 9; a second session (`p3-t9-15`) finished it.
+
+**Result.** Unit tests 58 -> 82 (phase 3 added 24, including a fast-check property that `wrap` never exceeds its
+width and never drops a word); e2e checks 39 -> 42, run offline and live; lint 0.
+
+**Evidence:** `docs/kiro-sessions/phase3/` holds each session's terminal recording (`.cast`, asciinema), a text
+rendering with start/finish times (`.txt`) and Kiro's saved session log (`.jsonl`). Commits are marked `(Kiro)`.
+Still not used: the Kiro IDE, Kiro Web, Crew and Powers.

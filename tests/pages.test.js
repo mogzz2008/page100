@@ -246,15 +246,13 @@ test('detourPages: long altRoute produces >=2 subpages and continuation reconstr
   assert.ok(pages.length >= 2, `expected >=2 subpages, got ${pages.length}`);
   pages.forEach((p) => { valid(p); });
 
-  // Continuation marker appears in row 1 of the second subpage
-  const contRow1 = text(pages[1], 1);
-  assert.match(contRow1, /\+/, 'continuation counter should include "+"');
+  // Continuation marker: row 1 now shows the physical counter (e.g. "2/2"), no "+"
+  // The continuation is signalled by "...CONTINUED" on row 9 of the second subpage
+  // (row 8 now holds BACK/REASON per Task 19)
+  const contRow9 = text(pages[1], 9);
+  assert.match(contRow9, /CONTINUED/);
 
-  // Row 8 of the second subpage says CONTINUED
-  const contRow8 = text(pages[1], 8);
-  assert.match(contRow8, /CONTINUED/);
-
-  // Collect all white-text lines from both subpages (rows 10-20 first, 9-20 cont)
+  // Collect all white-text lines from both subpages (rows 10-20 first, 10-20 cont)
   function collectAltLines(p, startRow) {
     const lines = [];
     for (let y = startRow; y <= 20; y++) {
@@ -264,7 +262,7 @@ test('detourPages: long altRoute produces >=2 subpages and continuation reconstr
     return lines;
   }
   const firstLines  = collectAltLines(pages[0], 10);
-  const secondLines = collectAltLines(pages[1], 9);
+  const secondLines = collectAltLines(pages[1], 10);
   const reconstructed = [...firstLines, ...secondLines].join(' ');
 
   // The reconstruction must contain the beginning and end of the original alt route
@@ -346,6 +344,99 @@ test('page 310 "Under Investigation" row contains the full Back date', () => {
   assert.ok(!body.includes('Under Investigation'), 'long reason must be abbreviated');
 });
 
+// ─── Task 17: page 321 layout ────────────────────────────────────────────────
+
+test('upcomingPages: 4 entries per subpage, nothing on row 21+, L/N/Q/R/W fits in lines column', () => {
+  // Build a 64-record input to exercise multi-subpage pagination
+  const base = upcomingOutages(fx('upcoming.json'));
+  const big = [];
+  for (let i = 0; i < 64; i++) {
+    big.push({ ...base[i % base.length], station: `Station ${i}`, equipment: `EL${900 + i}` });
+  }
+  const pages = P.upcomingPages(big, false);
+  assert.ok(pages.length > 1, 'should produce multiple subpages');
+  pages.forEach((p, pi) => {
+    valid(p);
+    // No entry content on rows 21 or above (footer is row 23, count is row 22)
+    for (let y = 21; y <= 21; y++) {
+      const t = text(p, y).trim();
+      // row 21 must be blank (no entry data)
+      assert.equal(t, '', `subpage ${pi} row ${y} must be blank, got: ${JSON.stringify(t)}`);
+    }
+  });
+
+  // Check that a lines value of "L/N/Q/R/W" is not truncated
+  const lnqrwEntry = { station: 'Canal St', lines: 'L/N/Q/R/W', equipment: 'EL400',
+    serving: 'Street to platform', start: '12/09/2026 10:00:00 PM',
+    back: '12/10/2026 06:00:00 AM', reason: 'Inspection' };
+  const p2 = P.upcomingPages([lnqrwEntry], false);
+  const body = p2[0].map((_, y) => text(p2[0], y)).join('\n');
+  assert.ok(body.includes('L/N/Q/R/W'), 'L/N/Q/R/W must appear in full');
+});
+
+// ─── Task 18: page 320 masthead counter ──────────────────────────────────────
+
+test('detourPages: every masthead counter equals (i+1)/(total subpages)', () => {
+  const detours = elevatorDetours(fx('detours.json').ene, fx('detours.json').eq);
+  const pages = P.detourPages(detours, false);
+  assert.ok(pages.length >= 1);
+  const total = pages.length;
+  pages.forEach((p, i) => {
+    // The masthead is on row 1 (double-height). Check row 1 for counter string.
+    const row1 = text(p, 1);
+    const expected = `${i + 1}/${total}`;
+    assert.ok(row1.includes(expected), `subpage ${i} masthead row 1 must contain "${expected}", got: ${JSON.stringify(row1)}`);
+  });
+});
+
+// ─── Task 19: page 320 serving text ──────────────────────────────────────────
+
+test('detourPages: serving text up to 3 lines, body rows not beyond row 20', () => {
+  // Use the 161 St-Yankee Stadium serving text which has a long serving description.
+  // Create a synthetic detour that exercises long serving + alt route.
+  const longServing = 'B/D mezzanine to Woodlawn-bound 4 platform and mezzanine for all services';
+  const longAlt = 'Take the B/D train to the next accessible station. Use the elevator there. '
+    + 'Then board any available service. Additional assistance at all staffed booths. '
+    + 'Contact MTA for further details on accessible routes. '
+    + 'All platforms have been assessed for temporary accessibility needs.';
+  const d = {
+    station: '161 St-Yankee Stadium', lines: 'B/D/4', equipment: 'EL500',
+    serving: longServing, back: '12/10/2026 06:00:00 AM', reason: 'Planned Work',
+    altRoute: longAlt, nextNorth: '167 St, B/D', nextSouth: '155 St, B/D',
+    shortDesc: 'Street to mezzanine', hasEquipRecord: true,
+  };
+  const pages = P.detourPages([d], false);
+  pages.forEach((p, pi) => {
+    valid(p);
+    if (pi === 0) {
+      // row 8 must be BACK/REASON (not serving text)
+      const r8 = text(p, 8).trim();
+      assert.ok(r8.includes('BACK:'), `first subpage row 8 must contain "BACK:", got: ${JSON.stringify(r8)}`);
+      // serving lines on rows 5-7 must include the start of the serving text or ellipsis
+      const r5 = text(p, 5).trim();
+      assert.ok(r5.length > 0, 'row 5 must have serving text');
+    }
+  });
+
+  // Verify full serving text appears (possibly with ellipsis at the end of line 3)
+  const p0 = pages[0];
+  const servRows = [5, 6, 7].map((y) => text(p0, y).trim()).filter(Boolean);
+  const allServ = servRows.join(' ');
+  // The serving text must start correctly
+  assert.ok(allServ.startsWith('B/D MEZZANINE') || allServ.startsWith('B/D mezzanine'),
+    `serving text must start with "B/D mezzanine", got: ${JSON.stringify(allServ)}`);
+
+  // No body (alt-route) row beyond row 20 on the first subpage
+  for (let y = 21; y <= 22; y++) {
+    const t = text(p0, y).trim();
+    // These rows are for nextNorth/nextSouth, not body text
+    if (t) {
+      assert.ok(t.includes('NEXT ADA') || t.includes('BACK') || t.includes('RECORDED') || t.includes('LIVE'),
+        `row ${y} should be NEXT ADA or footer, got: ${JSON.stringify(t)}`);
+    }
+  }
+});
+
 // ─── Task 12: page 310 Fastext update ───────────────────────────────────────
 
 test('page 310 Fastext links point to 320 and 321', () => {
@@ -357,4 +448,25 @@ test('page 310 Fastext links point to 320 and 321', () => {
     assert.equal(p.links[2][1], 300, `subpage ${i} yellow key → 300`);
     assert.equal(p.links[3][1], 100, `subpage ${i} cyan key → 100`);
   }
+});
+
+test('detourPages (real fixture): body stays in rows 10-20, both NEXT ADA lines survive the footer', () => {
+  const { ene, eq } = fx('detours.json');
+  const detours = elevatorDetours(ene, eq);
+  const pages = P.detourPages(detours, false);
+  assert.ok(pages.length > detours.length, 'the real fixture needs continuation subpages');
+  let pi = 0;
+  for (const d of detours) {
+    const first = pages[pi];
+    if (d.nextNorth) assert.ok(text(first, 21).includes('NEXT ADA NORTH'), `${d.station}: north on row 21`);
+    if (d.nextSouth) assert.ok(text(first, 21 + (d.nextNorth ? 1 : 0)).includes('NEXT ADA SOUTH'), `${d.station}: south visible`);
+    pi++;
+    while (pi < pages.length && text(pages[pi], 9).includes('CONTINUED')) {
+      assert.equal(text(pages[pi], 21).trim(), '', 'continuation subpage writes nothing on row 21');
+      assert.equal(text(pages[pi], 22).trim(), '', 'continuation subpage writes nothing on row 22');
+      pi++;
+    }
+  }
+  assert.equal(pi, pages.length);
+  for (const p of pages) assert.ok(text(p, 23).includes('RECORDED FEED'), 'footer intact');
 });

@@ -13,6 +13,8 @@ the same rules a 1980s TV chip used, and filled with live, keyless feeds:
 | **300** | NYC subway status board, worst alert per line, live from MTA GTFS-RT |
 | **301–309, 311–312** | Every alert for a line group, paginated into rotating subpages |
 | **310** | Step-free watch: elevators and escalators out of service right now |
+| **320** | Step-free detours: the MTA's own advice for each broken lift, plus the nearest accessible stations |
+| **321** | Planned elevator outages, with start and return dates |
 | **400 / 401** | Weather now + 5 days, for Elmhurst NY or any city you type |
 | **500** | On this day, from Wikipedia |
 | **600** | Mosaic gallery (2x3 sixel art) |
@@ -50,7 +52,7 @@ The on-screen remote does the same with a mouse or a thumb.
 ## Built with Kiro
 
 Phase 1 (decoder, feeds, editor, steering, specs, hooks, agent) was written before any Kiro session.
-Phase 2 was built in Kiro CLI. Details and evidence: [`docs/KIRO.md`](docs/KIRO.md).
+Phases 2 and 3 were built in Kiro CLI. Details and evidence: [`docs/KIRO.md`](docs/KIRO.md).
 
 The `.kiro/` folder is part of the project:
 
@@ -59,21 +61,24 @@ The `.kiro/` folder is part of the project:
   criteria mapped to tasks). `specs/page100-phase2/` (property-based tests, the page 666 ghost story,
   the 801 subtitle ticker, e2e extensions) was implemented task by task with **Kiro CLI** using the
   `teletext-editor` agent; the session transcripts are in `docs/kiro-sessions/` (see `docs/KIRO.md`).
+  `specs/page100-phase3/` (step-free detours 320 and planned outages 321) was designed and built by Kiro CLI
+  from requirements we wrote, reading the live MTA feeds through the fetch MCP server.
+- `settings/mcp.json` configures that fetch MCP server, limited to the app's five API hosts.
 - `hooks/` runs the unit tests on every save, guards page geometry when `pages.js` changes, and keeps
-  fixtures in step with adapters. All three loaded in the Kiro CLI runs; test-on-save and geometry-guard fired.
-- `agents/teletext-editor.md` is a custom agent for building new pages within the constraints.
+  fixtures in step with adapters. All three loaded and fired in the Kiro CLI runs.
+- `agents/teletext-editor.json` is a custom agent (with the fetch MCP tool) for building new pages within the constraints.
 
 ## Tests
 
 ```bash
-npm test                         # 58 unit tests (node:test), incl. fast-check property tests
-node tools/e2e.mjs               # 39 end-to-end checks in Chrome, live feeds
+npm test                         # 82 unit tests (node:test), incl. fast-check property tests
+node tools/e2e.mjs               # 42 end-to-end checks in Chrome, live feeds
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```
 
 ## Data sources
 
-Hacker News API · MTA GTFS-RT subway alerts and elevator/escalator (ENE) feeds · Open-Meteo forecast and
+Hacker News API · MTA GTFS-RT subway alerts and elevator/escalator (ENE) outage, planned-outage and equipment feeds · Open-Meteo forecast and
 geocoding · Wikipedia REST "on this day". All keyless and CORS-enabled. Page 100 is not affiliated with
 the BBC, ITV, the MTA or any data provider.
 
