@@ -19,6 +19,30 @@ count = sys.argv[sys.argv.index('--count') + 1] if '--count' in sys.argv else 'O
 os.makedirs('out', exist_ok=True)
 scenes = json.load(open('scenes.json'))
 
+def align(w, text):
+    """Put the script's own tokens (with punctuation) on the voice's word timings, for readable captions."""
+    norm = lambda x: re.sub(r'[^0-9a-z]', '', x.lower())
+    toks = text.split(); out = []; i = j = 0
+    while i < len(w) and j < len(toks):
+        a, b, word = w[i]; nw, nt = norm(word), norm(toks[j])
+        if not nt: j += 1; continue
+        if not nw: i += 1; continue
+        if nw == nt:
+            out.append([a, b, toks[j]]); i += 1; j += 1
+        elif nt.startswith(nw):      # one token spoken as several words ("seven-bit")
+            acc, k = nw, i + 1
+            while k < len(w) and len(acc) < len(nt): acc += norm(w[k][2]); k += 1
+            if acc != nt: return w
+            out.append([a, w[k - 1][1], toks[j]]); i = k; j += 1
+        elif nw.startswith(nt):      # several tokens spoken as one word
+            acc, k = nt, j + 1
+            while k < len(toks) and len(acc) < len(nw): acc += norm(toks[k]); k += 1
+            if acc != nw: return w
+            out.append([a, b, ' '.join(toks[j:k])]); i += 1; j = k
+        else:
+            return w
+    return out if j >= len(toks) - 1 else w
+
 async def main():
     import edge_tts
     words = {}
@@ -32,7 +56,7 @@ async def main():
                     fh.write(ch['data'])
                 elif ch['type'] == 'WordBoundary':
                     w.append([ch['offset'] / 1e7, (ch['offset'] + ch['duration']) / 1e7, ch['text']])
-        words[s['id']] = w
+        words[s['id']] = align(w, text)
     json.dump(words, open('out/words.json', 'w'), indent=0)
 
 def clone():

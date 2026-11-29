@@ -64,11 +64,31 @@ print('timeline', {k: (round(a, 2), round(b, 2)) for k, (a, b) in timeline.items
 # 3. Captions from the voice's own word timings, chunked to <= 64 characters at natural breaks.
 def ts(x):
     x = max(0, x); h = int(x // 3600); m = int(x % 3600 // 60); return f'{h}:{m:02d}:{x % 60:05.2f}'
+# Page numbers are spelled out for the voice; captions show them as on screen.
+SPOKEN = [('twenty-five rows of forty', '25 rows of 40'), ('forty by twenty-five', '40x25'), ('three twenty-one', '321'),
+          ('three twenty', '320'), ('three ten', '310'), ('three hundred', '300'), ('one oh one', '101'), ('four hundred', '400'),
+          ('six six six', '666'), ('eight oh one', '801'), ('seven hundred', '700')]
+def digits(words):
+    import re
+    out, i = [], 0
+    norm = lambda x: re.sub(r'[^0-9a-z-]', '', x.lower())
+    while i < len(words):
+        for phrase, rep in SPOKEN:
+            n = len(phrase.split())
+            seg = words[i:i + n]
+            if len(seg) == n and ' '.join(norm(w[2]) for w in seg) == phrase:
+                tail = re.sub(r'^.*?([^0-9A-Za-z-]*)$', r'\1', seg[-1][2])   # keep trailing punctuation
+                out.append([seg[0][0], seg[-1][1], rep + tail]); i += n
+                break
+        else:
+            out.append(words[i]); i += 1
+    return out
+
 events = []
 for s in SCENES:
     base = timeline[s['id']][0] + LEAD
     chunk, start = [], None
-    words = WORDS[s['id']]
+    words = digits(WORDS[s['id']])
     for j, (a, b, w) in enumerate(words):
         if start is None: start = a
         chunk.append(w)

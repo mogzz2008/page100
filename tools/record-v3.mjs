@@ -18,6 +18,7 @@ for (const line of execFileSync('ps', ['-eo', 'pid,cmd'], { encoding: 'utf8' }).
     if (pid) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
   }
 }
+process.on('unhandledRejection', (e) => { console.error(e); try { ff?.kill('SIGKILL'); } catch { /* */ } try { xvfb.kill(); } catch { /* */ } process.exit(1); });
 const xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await sleep(900);
@@ -28,6 +29,7 @@ const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: false,
   defaultViewport: null,
+  protocolTimeout: 180000, // the box can be busy; a slow evaluate must not abort the take
   env: { ...process.env, DISPLAY },
   args: ['--no-sandbox', '--kiosk', '--window-size=1920,1080', '--window-position=0,0', '--hide-scrollbars',
     '--disable-infobars', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=1'],
@@ -203,20 +205,21 @@ await scene('s6', async () => {
   await kick('P666 · HIDDEN', 'THE LAST<br>ENGINEER', 'A Kiroween ghost story');
   await sleep(700);
   await clickSel('#btn-reveal', 240);
-  await sleep(1500);
+  await sleep(1200);
   await dial(801);
   await kick('P801', 'SUBTITLE<br>TICKER', 'Boxed text, Start Box / End Box');
-  await sleep(2400);
+  await sleep(1900);
   await dial(700);
   await kick('P700', 'PAGE<br>EDITOR', 'Real control codes · share as a link');
-  await clickSel('[data-code="13"]', 220);
+  await clickSel('#btn-clear', 160);
+  await clickSel('[data-code="13"]', 200);
   await clickSel('[data-code="3"]', 200);
-  await page.keyboard.type('BOO!', { delay: 110 });
+  await page.keyboard.type('BOO!', { delay: 90 });
   await clickSel('#btn-paint', 240);
   const box = await page.$eval('#screen', (c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   let first = true;
-  for (let y = 11; y < 13; y++) {
-    for (let x = 12; x < 18; x++) {
+  for (let y = 11; y < 12; y++) {
+    for (let x = 12; x < 17; x++) {
       for (let sy = 0; sy < 3; sy++) {
         for (let sx = 0; sx < 2; sx++) {
           const cx = box.x + (x + 0.25 + sx * 0.5) * box.w / 40; const cy = box.y + (y + 0.17 + sy * 0.33) * box.h / 25;
