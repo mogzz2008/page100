@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { encodePage, decodePageHash } from '../src/hash.js';
-import { decodeRow, textToCodes, sixelCode, sixelBits, COLS, ROWS } from '../src/teletext.js';
+import { decodeRow, textToCodes, sixelCode, sixelBits, wrap, COLS, ROWS } from '../src/teletext.js';
 
 // Generator that matches the design spec: a 25x40 page of 7-bit codes (0-127).
 const anyPage = fc.array(
@@ -84,5 +84,39 @@ test('Req 1.4: sixelBits(sixelCode(bits)) is identity for any 6-bit boolean patt
     }),
     // 2^6 = 64 possible inputs; 200 runs easily covers the full space.
     { numRuns: 200 },
+  );
+});
+
+// Req 5.2 — wrap never exceeds column budget and never loses a word.
+test('Req 5.2: wrap never exceeds column budget and never loses a word', () => {
+  // Build inputs as space-joined arrays of ASCII words, each word ≤38 chars,
+  // so no monster-word splitting occurs and the round-trip identity holds.
+  const asciiWord = fc.stringMatching(/^[\x21-\x7e]+$/)
+    .filter((s) => s.length >= 1 && s.length <= 38);
+  const asciiText = fc.array(asciiWord, { minLength: 0, maxLength: 20 })
+    .map((words) => words.join(' '));
+
+  fc.assert(
+    fc.property(asciiText, (text) => {
+      const normalised = text.trim().replace(/\s+/g, ' ');
+      const lines = wrap(normalised, 38);
+
+      // Every line fits within the width budget.
+      for (const line of lines) {
+        assert.ok(
+          line.length <= 38,
+          `line too long (${line.length}): ${JSON.stringify(line)}`,
+        );
+      }
+
+      // Rejoining lines must reproduce the normalised text exactly.
+      const rejoined = lines.join(' ').trim();
+      assert.equal(
+        rejoined,
+        normalised,
+        `text lost/changed after wrap:\n  in:  ${JSON.stringify(normalised)}\n  out: ${JSON.stringify(rejoined)}`,
+      );
+    }),
+    { numRuns: 1000 },
   );
 });

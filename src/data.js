@@ -250,5 +250,13 @@ export function makeFeeds({ fetchImpl = globalThis.fetch?.bind(globalThis), fixt
     },
     history: (date = new Date()) => load(`otd:${date.getMonth() + 1}-${date.getDate()}`,
       () => getJSON(SOURCES.onThisDay(date.getMonth() + 1, date.getDate()), fetchImpl, timeoutMs), 'onthisday.json', onThisDay),
+    detours: () => load('detours', async () => {
+      const [ene, eq] = await Promise.all([
+        getJSON(SOURCES.elevators, fetchImpl, timeoutMs),
+        getJSON(SOURCES.elevatorEquipments, fetchImpl, timeoutMs),
+      ]);
+      return { ene, eq };
+    }, 'detours.json', ({ ene, eq }) => elevatorDetours(ene, eq)),
+    upcoming: () => load('upcoming', () => getJSON(SOURCES.elevatorUpcoming, fetchImpl, timeoutMs), 'upcoming.json', upcomingOutages),
   };
 }

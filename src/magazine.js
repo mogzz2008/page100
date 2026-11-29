@@ -67,6 +67,8 @@ export async function resolvePage(n, feeds, { now = new Date(), place } = {}) {
   if (n >= 102 && n <= 110) { const r = await feeds.news(); return { pages: [P.storyPage(r.data[n - 102], n, r.live)], live: r.live, link: r.data[n - 102] ? `https://news.ycombinator.com/item?id=${r.data[n - 102].id}` : null }; }
   if (n === 300) { const r = await feeds.subway(); return { pages: [P.subwayPage(r.data, r.live, now)], live: r.live }; }
   if (n === 310) { const r = await feeds.elevators(); return { pages: P.elevatorPages(r.data, r.live), live: r.live }; }
+  if (n === 320) { const r = await feeds.detours(); return { pages: P.detourPages(r.data, r.live), live: r.live }; }
+  if (n === 321) { const r = await feeds.upcoming(); return { pages: P.upcomingPages(r.data, r.live), live: r.live }; }
   if (P.lineIndexForPage(n) >= 0) {
     const r = await feeds.subway();
     const entry = r.data[P.lineIndexForPage(n)];

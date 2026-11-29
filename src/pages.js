@@ -166,6 +166,23 @@ export function subwayDetailPages(entry, n, live) {
   });
 }
 
+/**
+ * Format the reason + "Back <date>" line to fit within `budget` columns.
+ * Long reasons (e.g. "Under Investigation") are shortened; if still too long
+ * the reason is dropped entirely so the return time is never cut off.
+ */
+const REASON_ABBREV = {
+  'under investigation': 'Investigating',
+};
+function formatReasonBack(reason, back, budget = 37) {
+  const dateStr = `Back ${shortDate(back)}`;            // e.g. "Back 29 NOV 06:00am" (20 chars)
+  const r = REASON_ABBREV[(reason || '').toLowerCase()] ?? (reason || 'Repair');
+  const withReason = `${r}. ${dateStr}`;
+  if (withReason.length <= budget) return withReason;
+  // Still too long — drop the reason so the time is always visible
+  return dateStr.length <= budget ? dateStr : dateStr.slice(0, budget);
+}
+
 export function elevatorPages(outages, live) {
   const per = 6;
   const total = Math.max(1, Math.ceil(outages.length / per));
@@ -179,7 +196,7 @@ export function elevatorPages(outages, live) {
     slice.forEach((o, i) => {
       const y = 6 + i * 3;
       b.put(y, 0, o.kind === 'ELEVATOR' ? C.ALPHA_RED : C.ALPHA_YELLOW, fit(o.kind === 'ELEVATOR' ? 'LIFT' : 'ESC', 4), C.ALPHA_WHITE, fit(o.station, 22), C.ALPHA_CYAN, fit(o.lines, 10, 'right'));
-      b.put(y + 1, 2, C.ALPHA_WHITE, fit(`${o.reason || 'Repair'}. Back ${shortDate(o.back)}`, 37));
+      b.put(y + 1, 2, C.ALPHA_WHITE, fit(formatReasonBack(o.reason, o.back), 37));
     });
     footer(b, live, 'MTA ENE feed');
     fastext(b, [['DETOURS', 320], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]]);

@@ -77,7 +77,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   - Row 24: Fastext `[ELEVATORS 310, DETOURS 320, SUBWAY 300, INDEX 100]`.
   *Test:* `tests/pages.test.js` — upcomingPages all subpages valid 40×25; empty state; Fastext links.
 
-- [ ] **Task 8 — `makeFeeds` additions** *(Req 3.2 / Design §3)*
+- [x] **Task 8 — `makeFeeds` additions** *(Req 3.2 / Design §3)*
   Add `detours` and `upcoming` loaders to the object returned by `makeFeeds` in `src/data.js`.
   - `detours()` loads `SOURCES.elevators` + `SOURCES.elevatorEquipments` in parallel, falls back to
     `fixtures/detours.json`, passes `{ ene, eq }` to `elevatorDetours`.
@@ -85,18 +85,18 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
     array to `upcomingOutages`.
   *Test:* `tests/magazine.test.js` offline routing test covers pages 320 and 321 (Task 10).
 
-- [ ] **Task 9 — Routing in `magazine.js`** *(Req 3.1, 3.2 / Design §7)*
+- [x] **Task 9 — Routing in `magazine.js`** *(Req 3.1, 3.2 / Design §7)*
   Add cases to `resolvePage` in `src/magazine.js`:
   - `n === 320` → `feeds.detours()` → `P.detourPages(r.data, r.live)`.
   - `n === 321` → `feeds.upcoming()` → `P.upcomingPages(r.data, r.live)`.
   *Test:* `tests/magazine.test.js` — 320 and 321 resolve offline without `missing: true`.
 
-- [ ] **Task 10 — Update `'routing resolves every advertised page offline'` test** *(Req 5.1)*
+- [x] **Task 10 — Update `'routing resolves every advertised page offline'` test** *(Req 5.1)*
   In `tests/magazine.test.js`, add `320` and `321` to the page list in that test.
   Assert `r.live === false` for both in offline mode.
   *Proves:* Req 3.2 — both pages fall back to recorded fixtures.
 
-- [ ] **Task 11 — Update `'every page in the magazine is a valid 40x25 buffer'` test** *(Req 5.1)*
+- [x] **Task 11 — Update `'every page in the magazine is a valid 40x25 buffer'` test** *(Req 5.1)*
   In `tests/pages.test.js`, import `elevatorDetours` and `upcomingOutages` from `src/data.js`.
   Add to the `all` array:
   ```js
@@ -114,7 +114,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   *Test:* `tests/pages.test.js` — existing or new assertion that page 310's Fastext links[0][1] === 320
   and links[1][1] === 321. Update any existing test that checks the old 310 Fastext links.
 
-- [ ] **Task 13 — Property test: word wrap** *(Req 5.2)*
+- [x] **Task 13 — Property test: word wrap** *(Req 5.2)*
   In `tests/property.test.js`, add:
   ```
   FOR ANY string text (up to 500 chars):
@@ -126,17 +126,17 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   `fc.array(fc.string({ unit: 'ascii' }))` mapped to words joined by spaces.
   *Proves:* Req 5.2 — wrap never exceeds column budget and never loses a word.
 
-- [ ] **Task 14 — E2E additions** *(Req 5.3)*
+- [x] **Task 14 — E2E additions** *(Req 5.3)*
   In `tools/e2e.mjs`:
   - Add `320` and `321` to the main page loop.
   - After navigating to 310, click the red Fastext button and assert the page changes to 320.
   *Proves:* Req 5.3 — 320 and 321 render live and offline; 310 Fastext reaches 320.
 
-- [ ] **Task 15 — Final validation**
+- [x] **Task 15 — Final validation**
   Run `node --test tests/*.test.js` (all pass) then `node tools/e2e.mjs --offline` (all pass).
   Remove any temporary files created during development.
 
-- [ ] **Task 16 — Page 310 return time never cut off** *(Req 1.2, found in review)*
+- [x] **Task 16 — Page 310 return time never cut off** *(Req 1.2, found in review)*
   On page 310 the second line of an outage (`<reason>. Back <date>`) is fitted to 37 columns, so long
   reasons such as "Under Investigation" cut the return time ("Back 29 NOV 06:0"). Shorten known long
   reasons (e.g. "Under Investigation" -> "Investigating", "Planned Work" stays) and, if it still does not

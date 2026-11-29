@@ -30,7 +30,7 @@ check('canvas renders pixels', (await lit()) > 0.05, `lit=${(await lit()).toFixe
 check('Bedstead font loaded', await page.evaluate(() => document.fonts.check('20px Bedstead')));
 await shot('100-index');
 
-for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'], [310, '310'], [400, '400'], [500, '500'], [600, '600'], [888, '888']]) {
+for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'], [310, '310'], [320, '320'], [321, '321'], [400, '400'], [500, '500'], [600, '600'], [888, '888']]) {
   await page.keyboard.type(keys);
   await settle(n);
   const s = await st();
@@ -39,6 +39,12 @@ for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'],
 }
 check(`feeds ${offline ? 'fall back to recorded fixtures' : 'are live'}`, (await st()).live === !offline || offline);
 
+// 310 red Fastext navigates to 320
+await page.keyboard.type('310'); await settle(310);
+await page.click('.fast.red'); await settle(320);
+check('310 red Fastext navigates to 320', (await st()).showing === 320);
+
+await page.keyboard.type('888'); await settle(888);
 await page.keyboard.press('ArrowUp'); await settle(889);
 check('ArrowUp steps to 889 (not in transmission page)', (await st()).showing === 889);
 await page.keyboard.press('i'); await settle(100);

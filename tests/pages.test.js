@@ -244,7 +244,7 @@ test('detourPages: long altRoute produces >=2 subpages and continuation reconstr
 
   const pages = P.detourPages([heraldsq], false);
   assert.ok(pages.length >= 2, `expected >=2 subpages, got ${pages.length}`);
-  pages.forEach((p, i) => { valid(p); });
+  pages.forEach((p) => { valid(p); });
 
   // Continuation marker appears in row 1 of the second subpage
   const contRow1 = text(pages[1], 1);
@@ -324,6 +324,26 @@ test('upcomingPages: Fastext links[0][1]===310 and links[1][1]===320', () => {
   assert.equal(pages[0].links[1][1], 320, 'green key → 320');
   assert.equal(pages[0].links[2][1], 300, 'yellow key → 300');
   assert.equal(pages[0].links[3][1], 100, 'cyan key → 100');
+});
+
+// ─── Task 16: page 310 return time never cut off ────────────────────────────
+
+test('page 310 "Under Investigation" row contains the full Back date', () => {
+  // EL123 and EL230 both have reason "Under Investigation" in the fixture
+  elevatorOutages(fx('elevators.json'));
+  // Inject a synthetic outage with "Under Investigation" and a known back time
+  const synthetic = [{
+    station: 'Test St', lines: 'Z', kind: 'ELEVATOR', ada: true,
+    reason: 'Under Investigation', since: '11/28/2026 08:00:00 PM',
+    back: '11/29/2026 06:00:00 AM', serving: 'Street to platform',
+  }];
+  const pages = P.elevatorPages(synthetic, false);
+  assert.ok(pages.length >= 1);
+  const body = pages[0].map((_, y) => text(pages[0], y)).join('\n');
+  // The full return date must not be cut off — "Back 29 NOV 06:00am" must appear in full
+  assert.ok(body.includes('Back 29 NOV 06:00am'), `Expected "Back 29 NOV 06:00am" in:\n${body}`);
+  // The reason should be shortened, not "Under Investigation" in full
+  assert.ok(!body.includes('Under Investigation'), 'long reason must be abbreviated');
 });
 
 // ─── Task 12: page 310 Fastext update ───────────────────────────────────────

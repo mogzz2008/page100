@@ -2,3 +2,4 @@ node_modules
 video/out
 *.log
 demo.mp4
+__pycache__/

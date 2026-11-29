@@ -48,7 +48,7 @@ test('header row is exactly 40 cells and shows page + clock', () => {
 });
 
 test('routing resolves every advertised page offline', async () => {
-  for (const n of [100, 101, 102, 110, 300, 301, 309, 310, 311, 312, 400, 401, 500, 600, 700, 801, 888]) {
+  for (const n of [100, 101, 102, 110, 300, 301, 309, 310, 311, 312, 320, 321, 400, 401, 500, 600, 700, 801, 888]) {
     const r = await resolvePage(n, offline, { now: new Date('2026-11-27T12:00:00') });
     assert.ok(r.pages.length >= 1, `page ${n}`);
     assert.ok(!r.missing, `page ${n} should exist`);
@@ -58,6 +58,11 @@ test('routing resolves every advertised page offline', async () => {
   assert.equal((await resolvePage(700, offline)).editor, true);
   assert.equal((await resolvePage(401, offline)).input, 'city');
   assert.match((await resolvePage(102, offline)).link, /news\.ycombinator\.com\/item\?id=\d+/);
+  // 320 and 321 must fall back to recorded fixtures offline
+  const r320 = await resolvePage(320, offline, { now: new Date('2026-11-27T12:00:00') });
+  assert.equal(r320.live, false, '320 is recorded feed offline');
+  const r321 = await resolvePage(321, offline, { now: new Date('2026-11-27T12:00:00') });
+  assert.equal(r321.live, false, '321 is recorded feed offline');
 });
 
 test('page 801 resolves to 1 page, falls back to recorded feed offline', async () => {
