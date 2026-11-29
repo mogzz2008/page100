@@ -135,3 +135,10 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
 - [ ] **Task 15 — Final validation**
   Run `node --test tests/*.test.js` (all pass) then `node tools/e2e.mjs --offline` (all pass).
   Remove any temporary files created during development.
+
+- [ ] **Task 16 — Page 310 return time never cut off** *(Req 1.2, found in review)*
+  On page 310 the second line of an outage (`<reason>. Back <date>`) is fitted to 37 columns, so long
+  reasons such as "Under Investigation" cut the return time ("Back 29 NOV 06:0"). Shorten known long
+  reasons (e.g. "Under Investigation" -> "Investigating", "Planned Work" stays) and, if it still does not
+  fit, drop the reason before the time: the return time must always be complete.
+  *Test:* `tests/pages.test.js` — with the real "Under Investigation" fixture record, the 310 row contains the full `Back <d> <MON> <hh:mm><am|pm>`.
