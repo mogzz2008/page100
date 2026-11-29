@@ -6,6 +6,8 @@ export const SOURCES = {
   hnItem: (id) => `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
   subwayAlerts: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json',
   elevators: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json',
+  elevatorEquipments: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json',
+  elevatorUpcoming: 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_upcoming.json',
   weather: (lat, lon) => 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon
     + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
     + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
@@ -73,6 +75,61 @@ export function lineStatus(alerts) {
 /** Strip the MTA's [A] bullet markup to plain teletext text: "[A] trains" -> "A trains". */
 export function cleanAlertText(text) {
   return String(text || '').replace(/\[([A-Z0-9]{1,2})\]/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Current ADA elevator detours. Joins the ENE feed (filtered to current, ADA, EL) with
+ * the equipments directory to pick up alternativeroute, nextadanorth, nextadasouth, etc.
+ * Returns array sorted alphabetically by station.
+ */
+export function elevatorDetours(eneRaw, equipmentsRaw) {
+  if (!eneRaw || !eneRaw.length) return [];
+  const eqMap = new Map();
+  for (const r of (equipmentsRaw || [])) {
+    if (r.equipmentno) eqMap.set(r.equipmentno, r);
+  }
+  return (eneRaw)
+    .filter((o) => o.isupcomingoutage === 'N' && o.ADA === 'Y' && o.equipmenttype === 'EL')
+    .map((o) => {
+      const eq = eqMap.get(o.equipment);
+      return {
+        station:        o.station,
+        lines:          o.trainno,
+        equipment:      o.equipment,
+        serving:        o.serving,
+        back:           o.estimatedreturntoservice,
+        reason:         o.reason,
+        altRoute:       eq?.alternativeroute ?? '',
+        nextNorth:      eq?.nextadanorth ?? '',
+        nextSouth:      eq?.nextadasouth ?? '',
+        shortDesc:      eq?.shortdescription ?? '',
+        hasEquipRecord: eq !== undefined,
+      };
+    })
+    .sort((a, b) => a.station.localeCompare(b.station));
+}
+
+/**
+ * Upcoming ADA elevator outages. Filters to ADA=Y, EL, sorts by outagedate ascending.
+ */
+export function upcomingOutages(upcomingRaw) {
+  if (!upcomingRaw || !upcomingRaw.length) return [];
+  return (upcomingRaw)
+    .filter((o) => o.ADA === 'Y' && o.equipmenttype === 'EL')
+    .map((o) => ({
+      station:   o.station,
+      lines:     o.trainno,
+      equipment: o.equipment,
+      serving:   o.serving,
+      start:     o.outagedate,
+      back:      o.estimatedreturntoservice,
+      reason:    o.reason,
+    }))
+    .sort((a, b) => {
+      // Parse "MM/DD/YYYY HH:MM:SS AM/PM" for comparison
+      const parse = (s) => s ? new Date(s).getTime() : 0;
+      return parse(a.start) - parse(b.start);
+    });
 }
 
 export function elevatorOutages(raw) {

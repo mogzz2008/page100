@@ -1,0 +1,72 @@
+[
+  {
+    "station": "Borough Hall",
+    "borough": "",
+    "trainno": "R/2/3/4/5",
+    "equipment": "EL775",
+    "equipmenttype": "EL",
+    "serving": "Mezzanine to Flatbush Av-Brooklyn College-bound 5 and Utica Av-bound 4 platform.",
+    "ADA": "Y",
+    "outagedate": "12/09/2026 10:00:00 PM",
+    "estimatedreturntoservice": "12/10/2026 06:00:00 AM",
+    "reason": "Inspection",
+    "isupcomingoutage": "Y",
+    "ismaintenanceoutage": "N"
+  },
+  {
+    "station": "Lorimer St",
+    "borough": "",
+    "trainno": "G/L",
+    "equipment": "EL776",
+    "equipmenttype": "EL",
+    "serving": "NW corner of Lorimer St and Metropolitan Ave providing access to the mezzanine control area.",
+    "ADA": "Y",
+    "outagedate": "12/10/2026 10:00:00 PM",
+    "estimatedreturntoservice": "12/11/2026 06:00:00 AM",
+    "reason": "Inspection",
+    "isupcomingoutage": "Y",
+    "ismaintenanceoutage": "N"
+  },
+  {
+    "station": "Metropolitan Av",
+    "borough": "",
+    "trainno": "G/L",
+    "equipment": "EL779",
+    "equipmenttype": "EL",
+    "serving": "SE corner of Metropolitan Avenue and Union Avenue  to the mezzanine control area.",
+    "ADA": "Y",
+    "outagedate": "12/11/2026 10:00:00 PM",
+    "estimatedreturntoservice": "12/12/2026 06:00:00 AM",
+    "reason": "Inspection",
+    "isupcomingoutage": "Y",
+    "ismaintenanceoutage": "N"
+  },
+  {
+    "station": "7 Av",
+    "borough": "",
+    "trainno": "F/G",
+    "equipment": "EL782",
+    "equipmenttype": "EL",
+    "serving": "Street (NW corner of 7 Ave and 9 Street) to mezzanine",
+    "ADA": "Y",
+    "outagedate": "12/12/2026 10:00:00 PM",
+    "estimatedreturntoservice": "12/13/2026 06:00:00 AM",
+    "reason": "Inspection",
+    "isupcomingoutage": "Y",
+    "ismaintenanceoutage": "N"
+  },
+  {
+    "station": "Grand St",
+    "borough": "",
+    "trainno": "L",
+    "equipment": "EL785",
+    "equipmenttype": "EL",
+    "serving": "Street (NE corner of Bushwick Avenue and Grand Street) to 8 Ave-bound platform",
+    "ADA": "Y",
+    "outagedate": "12/15/2026 10:00:00 PM",
+    "estimatedreturntoservice": "12/16/2026 06:00:00 AM",
+    "reason": "Planned Work",
+    "isupcomingoutage": "Y",
+    "ismaintenanceoutage": "N"
+  }
+]

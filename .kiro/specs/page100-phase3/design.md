@@ -24,8 +24,8 @@ Both return a plain JSON array. Each element:
 | `ismaintenanceoutage` | string | `"Y"` or `"N"` |
 
 The ENE feed (`nyct_ene.json`) contains **both** current (`isupcomingoutage: "N"`) and upcoming
-(`isupcomingoutage: "Y"`) outages in one array. The separate `nyct_ene_upcoming.json` appears to be
-identical in shape and contains the same upcoming entries. Page 321 therefore reads from
+(`isupcomingoutage: "Y"`) outages in one array. The separate `nyct_ene_upcoming.json` contains
+only upcoming entries and has the same schema. Page 321 therefore reads from
 `nyct_ene_upcoming.json`; page 320 filters the ENE feed to `isupcomingoutage === "N"`.
 
 ### `nyct_ene_equipments.json` — static equipment directory

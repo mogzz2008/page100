@@ -5,12 +5,12 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
 
 ---
 
-- [ ] **Task 1 — Add URL constants** *(Req 4.1 / Design §3)*
+- [x] **Task 1 — Add URL constants** *(Req 4.1 / Design §3)*
   Add `elevatorEquipments` and `elevatorUpcoming` to `SOURCES` in `src/data.js`.
   No new behaviour; existing tests must still pass.
   *Proves:* `SOURCES.elevatorEquipments` and `SOURCES.elevatorUpcoming` are defined strings.
 
-- [ ] **Task 2 — `elevatorDetours` adapter** *(Req 1.1, 1.3, 4.1 / Design §2.1)*
+- [x] **Task 2 — `elevatorDetours` adapter** *(Req 1.1, 1.3, 4.1 / Design §2.1)*
   Write and export `elevatorDetours(eneRaw, equipmentsRaw)` in `src/data.js`.
   - Filters `eneRaw` to `isupcomingoutage === "N"`, `ADA === "Y"`, `equipmenttype === "EL"`.
   - Joins each outage to its equipment record via `equipment` → `equipmentno`.
@@ -20,7 +20,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   - Returns empty array when input is empty or nil.
   *Test:* `tests/pages.test.js` — `elevatorDetours` adapter unit tests (filter, join, sort, empty).
 
-- [ ] **Task 3 — `upcomingOutages` adapter** *(Req 2.1, 4.1 / Design §2.2)*
+- [x] **Task 3 — `upcomingOutages` adapter** *(Req 2.1, 4.1 / Design §2.2)*
   Write and export `upcomingOutages(upcomingRaw)` in `src/data.js`.
   - Filters to `ADA === "Y"`, `equipmenttype === "EL"` (defensive; upcoming feed may include non-ADA).
   - Sorts by `outagedate` ascending (soonest first).
@@ -28,7 +28,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   - Returns empty array when input is empty or nil.
   *Test:* `tests/pages.test.js` — `upcomingOutages` adapter unit tests (filter, sort, empty).
 
-- [ ] **Task 4 — `detours.json` fixture** *(Req 4.2 / Design §4)*
+- [x] **Task 4 — `detours.json` fixture** *(Req 4.2 / Design §4)*
   Create `fixtures/detours.json` as `{ "ene": [...], "eq": [...] }`.
   - `ene`: 2–3 real outage records from the live ENE feed, all with `isupcomingoutage: "N"`,
     `ADA: "Y"`, `equipmenttype: "EL"`. Include at least one with a matching `eq` entry that
@@ -39,7 +39,7 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   - All text values taken verbatim from the live feed; no invented content.
   *Test:* Task 2's adapter test loads this fixture without throwing.
 
-- [ ] **Task 5 — `upcoming.json` fixture** *(Req 4.2 / Design §4)*
+- [x] **Task 5 — `upcoming.json` fixture** *(Req 4.2 / Design §4)*
   Create `fixtures/upcoming.json` as a plain JSON array.
   - 3–5 entries from the live `nyct_ene_upcoming.json` feed, all with `isupcomingoutage: "Y"`,
     `ADA: "Y"`, `equipmenttype: "EL"`.

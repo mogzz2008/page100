@@ -1,0 +1,90 @@
+{
+  "ene": [
+    {
+      "station": "175 St",
+      "borough": "",
+      "trainno": "A",
+      "equipment": "EL123",
+      "equipmenttype": "EL",
+      "serving": "177 St & Fort Washington Ave (NE corner) to mezzanine for service in both directions.",
+      "ADA": "Y",
+      "outagedate": "11/28/2026 08:39:00 PM",
+      "estimatedreturntoservice": "11/29/2026 06:00:00 AM",
+      "reason": "Under Investigation",
+      "isupcomingoutage": "N",
+      "ismaintenanceoutage": "N"
+    },
+    {
+      "station": "34 St-Herald Sq",
+      "borough": "",
+      "trainno": "B/D/F/M/N/Q/R/W",
+      "equipment": "EL213",
+      "equipmenttype": "EL",
+      "serving": "6th Ave & 34 St entrance (SW corner) to mezzanine for service in both directions on all lines",
+      "ADA": "Y",
+      "outagedate": "11/28/2026 05:00:00 AM",
+      "estimatedreturntoservice": "11/30/2026 10:00:00 PM",
+      "reason": "Planned Work",
+      "isupcomingoutage": "N",
+      "ismaintenanceoutage": "N"
+    },
+    {
+      "station": "Times Sq-42 St",
+      "borough": "",
+      "trainno": "A/C/E/N/Q/R/W/1/2/3/7/S",
+      "equipment": "EL230",
+      "equipmenttype": "EL",
+      "serving": "mezzanine to uptown N/Q/R/W platform",
+      "ADA": "Y",
+      "outagedate": "11/28/2026 07:31:00 PM",
+      "estimatedreturntoservice": "11/29/2026 04:00:00 AM",
+      "reason": "Under Investigation",
+      "isupcomingoutage": "N",
+      "ismaintenanceoutage": "N"
+    }
+  ],
+  "eq": [
+    {
+      "station": "175 St",
+      "borough": "",
+      "trainno": "A",
+      "equipmentno": "EL123",
+      "equipmenttype": "EL",
+      "serving": "177 St & Fort Washington Ave (NE corner) to mezzanine for service in both directions.",
+      "ADA": "Y",
+      "isactive": "Y",
+      "nonNYCT": "N",
+      "shortdescription": "Street to mezzanine",
+      "linesservedbyelevator": "A",
+      "elevatorsgtfsstopid": "A07",
+      "elevatormrn": "147",
+      "stationcomplexid": "147",
+      "nextadanorth": "143, A",
+      "nextadasouth": "148, A",
+      "redundant": 0,
+      "busconnections": "M4, M5, M98 (weekdays only), M100, Bx3, Bx7, Bx11, Bx13, Bx35, Bx36; GWB Bus Station",
+      "alternativeroute": "Proceed to 176 St and Broadway. Then take a downtown Bx7, M5 or M100 (176 St and Broadway) to 168 St station, where A service is available. Take an A train to 168 St, then use elevators to exit station and take an uptown M5 (167 St and Broadway), uptown M100, or Riverdale-bound Bx7 (167 St and St Nicholas Av) to 175 St and Broadway. Proceed one block west to Ft Washington Av."
+    },
+    {
+      "station": "34 St-Herald Sq",
+      "borough": "",
+      "trainno": "B/D/F/M/N/Q/R/W",
+      "equipmentno": "EL213",
+      "equipmenttype": "EL",
+      "serving": "6th Ave & 34 St entrance (SW corner) to mezzanine for service in both directions on all lines",
+      "ADA": "Y",
+      "isactive": "Y",
+      "nonNYCT": "N",
+      "shortdescription": "Street to mezzanine",
+      "linesservedbyelevator": "B/D/F/M/N/Q/R/W",
+      "elevatorsgtfsstopid": "D17/R17",
+      "elevatormrn": "012/227",
+      "stationcomplexid": "607",
+      "nextadanorth": "225, B, D, F, M / 317, N, Q, R, W",
+      "nextadasouth": "15, N, Q, R, W / 167, B, D, F / 229, M",
+      "redundant": 0,
+      "busconnections": "M4, M5, M7, M34 SBS, M34A SBS, M55, Q32, QM1, QM2, QM3, QM4, QM5, QM6, QM10, QM12, QM15, QM16, QM17, QM18, QM20, QM24, BxM2; PATH",
+      "alternativeroute": "If you are on the street: For uptown or downtown B/D/F/M, take a northbound M5 or M7 bus to 50 St. Proceed to 47-50 Sts-Rockefeller Ctr. For uptown or downtown N/Q/R/W, take eastbound M34 SBS to 34 St and Lexington Av. Transfer to a southbound M101, M102 or M103 bus to 14 St. Proceed to 14 St-Union Sq. If you are on the mezzanine: Proceed down the hall to the PATH concourse and take the elevator to street. Or, take a downtown N, Q, R or W to 14 St-Union Sq. Exit station and take a westbound M14 or M14D bus (14 St and Irving Pl) to 14 St and 6 Av. Transfer to a northbound M7 or M55 bus to 34 St and 6 Av. Or, take an uptown N, Q, R or W to Times Sq-42 St. Exit station and take a southbound M7 or M20 bus (7 Av and 41 St) to 34 St. Proceed one block east to 34 St-Herald Sq."
+    }
+  ]
+}

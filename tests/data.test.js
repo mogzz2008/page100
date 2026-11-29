@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES } from '../src/data.js';
+import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES } from '../src/data.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 
@@ -102,4 +102,115 @@ test('feeds use live data when available and cache it', async () => {
   assert.equal(a.live, true);
   assert.equal(a, b);
   assert.equal(calls, 1);
+});
+
+test('elevatorDetours: filters to current ADA elevators only', () => {
+  const ene = [
+    { station: 'A St', trainno: 'A', equipment: 'EL1', equipmenttype: 'EL', serving: 's1', ADA: 'Y', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Repair', isupcomingoutage: 'N', ismaintenanceoutage: 'N' },
+    { station: 'B St', trainno: 'B', equipment: 'EL2', equipmenttype: 'EL', serving: 's2', ADA: 'Y', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Repair', isupcomingoutage: 'Y', ismaintenanceoutage: 'N' },
+    { station: 'C St', trainno: 'C', equipment: 'EL3', equipmenttype: 'EL', serving: 's3', ADA: 'N', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Repair', isupcomingoutage: 'N', ismaintenanceoutage: 'N' },
+    { station: 'D St', trainno: 'D', equipment: 'ES4', equipmenttype: 'ES', serving: 's4', ADA: 'Y', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Repair', isupcomingoutage: 'N', ismaintenanceoutage: 'N' },
+  ];
+  const out = elevatorDetours(ene, []);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].station, 'A St');
+  assert.equal(out[0].hasEquipRecord, false);
+  assert.equal(out[0].altRoute, '');
+});
+
+test('elevatorDetours: joins on equipment/equipmentno and returns altRoute', () => {
+  const ene = [
+    { station: 'Z St', trainno: '1', equipment: 'EL99', equipmenttype: 'EL', serving: 'platform', ADA: 'Y', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Inspection', isupcomingoutage: 'N', ismaintenanceoutage: 'N' },
+    { station: 'A St', trainno: '2', equipment: 'EL88', equipmenttype: 'EL', serving: 'street', ADA: 'Y', outagedate: '11/01/2026 10:00:00 AM', estimatedreturntoservice: '11/02/2026 06:00:00 AM', reason: 'Inspection', isupcomingoutage: 'N', ismaintenanceoutage: 'N' },
+  ];
+  const eq = [
+    { equipmentno: 'EL99', shortdescription: 'Platform', alternativeroute: 'Take bus M1.', nextadanorth: '10, 1', nextadasouth: '20, 1' },
+    { equipmentno: 'EL88', shortdescription: 'Street', alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+  ];
+  const out = elevatorDetours(ene, eq);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].station, 'A St');
+  assert.equal(out[0].hasEquipRecord, true);
+  assert.equal(out[0].altRoute, '');
+  assert.equal(out[1].station, 'Z St');
+  assert.equal(out[1].altRoute, 'Take bus M1.');
+  assert.equal(out[1].nextNorth, '10, 1');
+  assert.equal(out[1].nextSouth, '20, 1');
+  assert.equal(out[1].shortDesc, 'Platform');
+});
+
+test('elevatorDetours: sorts by station alphabetically', () => {
+  const make = (station, eq) => ({ station, trainno: 'A', equipment: eq, equipmenttype: 'EL', serving: 's', ADA: 'Y', outagedate: '', estimatedreturntoservice: '', reason: '', isupcomingoutage: 'N', ismaintenanceoutage: 'N' });
+  const ene = [make('Zebra St', 'EL3'), make('Apple St', 'EL1'), make('Mango St', 'EL2')];
+  const out = elevatorDetours(ene, []);
+  assert.deepEqual(out.map((o) => o.station), ['Apple St', 'Mango St', 'Zebra St']);
+});
+
+test('elevatorDetours: returns empty array for empty or nil input', () => {
+  assert.deepEqual(elevatorDetours([], []), []);
+  assert.deepEqual(elevatorDetours(null, null), []);
+  assert.deepEqual(elevatorDetours(undefined, undefined), []);
+});
+
+test('elevatorDetours: loads detours.json fixture without throwing', () => {
+  const f = fx('detours.json');
+  const out = elevatorDetours(f.ene, f.eq);
+  assert.ok(Array.isArray(out));
+  assert.ok(out.length > 0);
+  for (const d of out) {
+    assert.ok(d.station, 'station present');
+    assert.ok(d.equipment, 'equipment present');
+    assert.equal(typeof d.hasEquipRecord, 'boolean');
+  }
+  const el123 = out.find((d) => d.equipment === 'EL123');
+  assert.ok(el123, 'EL123 record present');
+  assert.equal(el123.hasEquipRecord, true);
+  assert.ok(el123.altRoute.length > 0, 'EL123 has non-empty altRoute');
+  const el230 = out.find((d) => d.equipment === 'EL230');
+  assert.ok(el230, 'EL230 record present');
+  assert.equal(el230.hasEquipRecord, false);
+});
+
+test('upcomingOutages: filters to ADA=Y and EL only', () => {
+  const raw = [
+    { station: 'A St', trainno: 'A', equipment: 'EL1', equipmenttype: 'EL', serving: 's', ADA: 'Y', outagedate: '12/10/2026 10:00:00 PM', estimatedreturntoservice: '12/11/2026 06:00:00 AM', reason: 'Inspection', isupcomingoutage: 'Y', ismaintenanceoutage: 'N' },
+    { station: 'B St', trainno: 'B', equipment: 'ES2', equipmenttype: 'ES', serving: 's', ADA: 'Y', outagedate: '12/09/2026 10:00:00 PM', estimatedreturntoservice: '12/10/2026 06:00:00 AM', reason: 'Inspection', isupcomingoutage: 'Y', ismaintenanceoutage: 'N' },
+    { station: 'C St', trainno: 'C', equipment: 'EL3', equipmenttype: 'EL', serving: 's', ADA: 'N', outagedate: '12/09/2026 10:00:00 PM', estimatedreturntoservice: '12/10/2026 06:00:00 AM', reason: 'Inspection', isupcomingoutage: 'Y', ismaintenanceoutage: 'N' },
+  ];
+  const out = upcomingOutages(raw);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].station, 'A St');
+  assert.equal(out[0].start, '12/10/2026 10:00:00 PM');
+});
+
+test('upcomingOutages: sorts by outagedate ascending', () => {
+  const make = (station, date) => ({ station, trainno: 'A', equipment: 'EL1', equipmenttype: 'EL', serving: 's', ADA: 'Y', outagedate: date, estimatedreturntoservice: '', reason: '', isupcomingoutage: 'Y', ismaintenanceoutage: 'N' });
+  const raw = [
+    make('Z St', '12/15/2026 10:00:00 PM'),
+    make('A St', '12/09/2026 10:00:00 PM'),
+    make('M St', '12/12/2026 10:00:00 PM'),
+  ];
+  const out = upcomingOutages(raw);
+  assert.deepEqual(out.map((o) => o.station), ['A St', 'M St', 'Z St']);
+});
+
+test('upcomingOutages: returns empty array for empty or nil input', () => {
+  assert.deepEqual(upcomingOutages([]), []);
+  assert.deepEqual(upcomingOutages(null), []);
+  assert.deepEqual(upcomingOutages(undefined), []);
+});
+
+test('upcomingOutages: loads upcoming.json fixture without throwing', () => {
+  const raw = fx('upcoming.json');
+  const out = upcomingOutages(raw);
+  assert.ok(Array.isArray(out));
+  assert.ok(out.length > 0);
+  for (const o of out) {
+    assert.ok(o.station, 'station present');
+    assert.ok(o.start, 'start present');
+    assert.ok(o.reason, 'reason present');
+  }
+  for (let i = 1; i < out.length; i++) {
+    assert.ok(new Date(out[i].start) >= new Date(out[i - 1].start), `entry ${i} not in ascending order`);
+  }
 });
