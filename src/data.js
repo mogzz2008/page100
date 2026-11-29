@@ -1,3 +1,4 @@
+import { STATION_NAMES } from './stations.js';
 // Live feeds for the magazine. Every adapter is pure (raw JSON in, page-ready data out),
 // so tests run against captured fixtures, and the app falls back to the same fixtures offline.
 
@@ -78,6 +79,23 @@ export function cleanAlertText(text) {
 }
 
 /**
+ * The equipment feed gives the next accessible station as "<station id>, <lines>", sometimes several
+ * joined by " / " ("15, N, Q, R, W / 167, B, D, F"). Name the first one ("14 St-Union Sq (N/Q/R/W)"),
+ * add "+N" for the rest, and keep the raw value if the id is unknown.
+ */
+export function nextAdaStation(v) {
+  const stops = [];
+  for (const seg of String(v ?? '').split('/')) {
+    const m = /^\s*(\d+)\s*,?\s*(.*)$/.exec(seg);
+    if (m) stops.push({ id: Number(m[1]), lines: m[2].split(',').map((x) => x.trim()).filter(Boolean) });
+    else if (stops.length) stops[stops.length - 1].lines.push(...seg.split(',').map((x) => x.trim()).filter(Boolean));
+  }
+  if (!stops.length || !STATION_NAMES[stops[0].id]) return String(v ?? '').trim();
+  const first = `${STATION_NAMES[stops[0].id]}${stops[0].lines.length ? ` (${stops[0].lines.join('/')})` : ''}`;
+  return stops.length > 1 ? `${first} +${stops.length - 1}` : first;
+}
+
+/**
  * Current ADA elevator detours. Joins the ENE feed (filtered to current, ADA, EL) with
  * the equipments directory to pick up alternativeroute, nextadanorth, nextadasouth, etc.
  * Returns array sorted alphabetically by station.
@@ -88,20 +106,21 @@ export function elevatorDetours(eneRaw, equipmentsRaw) {
   for (const r of (equipmentsRaw || [])) {
     if (r.equipmentno) eqMap.set(r.equipmentno, r);
   }
+
   return (eneRaw)
     .filter((o) => o.isupcomingoutage === 'N' && o.ADA === 'Y' && o.equipmenttype === 'EL')
     .map((o) => {
       const eq = eqMap.get(o.equipment);
       return {
         station:        o.station,
-        lines:          o.trainno,
+        lines:          (o.trainno || '').replace(/\/+$/, ''), // the feed sometimes ends the list with '/'
         equipment:      o.equipment,
         serving:        o.serving,
         back:           o.estimatedreturntoservice,
         reason:         o.reason,
         altRoute:       eq?.alternativeroute ?? '',
-        nextNorth:      eq?.nextadanorth ?? '',
-        nextSouth:      eq?.nextadasouth ?? '',
+        nextNorth:      nextAdaStation(eq?.nextadanorth),
+        nextSouth:      nextAdaStation(eq?.nextadasouth),
         shortDesc:      eq?.shortdescription ?? '',
         hasEquipRecord: eq !== undefined,
       };
@@ -118,7 +137,7 @@ export function upcomingOutages(upcomingRaw) {
     .filter((o) => o.ADA === 'Y' && o.equipmenttype === 'EL')
     .map((o) => ({
       station:   o.station,
-      lines:     o.trainno,
+      lines:     (o.trainno || '').replace(/\/+$/, ''),
       equipment: o.equipment,
       serving:   o.serving,
       start:     o.outagedate,
@@ -137,7 +156,7 @@ export function elevatorOutages(raw) {
     .filter((o) => o.isupcomingoutage !== 'Y')
     .map((o) => ({
       station: o.station,
-      lines: o.trainno,
+      lines: (o.trainno || '').replace(/\/+$/, ''),
       kind: o.equipmenttype === 'ES' ? 'ESCALATOR' : 'ELEVATOR',
       ada: o.ADA === 'Y',
       reason: o.reason,

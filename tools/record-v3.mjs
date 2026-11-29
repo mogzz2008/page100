@@ -102,10 +102,17 @@ await page.keyboard.press('h'); // hold the carousel while we pick
 let pick = 0;
 {
   const { n } = await st();
+  const rows = (i, a, b) => page.evaluate((i, a, b) => (window.__page100.pages[i] || []).slice(a, b).map((r) => String.fromCharCode(...r.map((c) => (c >= 32 && c < 127 ? c : 32)))).join(' '), i, a, b);
+  const isQueens = (t) => QUEENS.some((q) => new RegExp(`(^|[^0-9A-Za-z])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(t));
+  let fallback = -1;
   for (let i = 0; i < n; i++) {
-    const t = await page.evaluate((i) => (window.__page100.pages[i] || []).slice(3, 6).map((r) => String.fromCharCode(...r.map((c) => (c >= 32 && c < 127 ? c : 32)))).join(' '), i);
-    if (QUEENS.some((q) => t.includes(q)) && !t.includes('CONTINUED')) { pick = i; break; }
+    const head = await rows(i, 3, 6);
+    const body = await rows(i, 9, 21);
+    if (body.includes('CONTINUED') || /not available|NO DETOUR|NO ALT ROUTE/.test(body)) continue; // the hook needs a real detour
+    if (fallback < 0) fallback = i;
+    if (isQueens(head)) { pick = i; fallback = -2; break; }
   }
+  if (fallback >= 0) pick = fallback;
   for (let i = 0; i < pick; i++) { await page.keyboard.press('ArrowRight'); await sleep(120); }
 }
 console.log('hook subpage', pick, (await screenText()).split('\n').slice(3, 5).join(' | '));

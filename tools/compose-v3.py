@@ -116,7 +116,7 @@ premix = RAW_DIR / 'premix.wav'
 run(['ffmpeg', '-y', *inputs, '-filter_complex', ';'.join(parts), '-map', '[mix]', '-c:a', 'pcm_s16le', str(premix)])
 probe = subprocess.run(['ffmpeg', '-i', str(premix), '-af', 'loudnorm=I=-14:LRA=11:TP=-1.5:print_format=json', '-f', 'null', '-'],
                        capture_output=True, text=True).stderr
-m = json.loads(probe[probe.rfind('{'):])
+m = json.loads(probe[probe.rfind('{'):probe.rfind('}') + 1])
 mix = RAW_DIR / 'mix.wav'
 run(['ffmpeg', '-y', '-i', str(premix), '-af',
      f"loudnorm=I=-14:LRA=11:TP=-1.5:measured_I={m['input_i']}:measured_LRA={m['input_lra']}:measured_TP={m['input_tp']}:"

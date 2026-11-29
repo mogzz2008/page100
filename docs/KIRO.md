@@ -75,9 +75,12 @@ test run.
   one on the real fixture by hand. It failed and found two layout bugs, which I fixed by hand: continuation subpages
   ran onto row 21 after "...CONTINUED" moved down a row, and "NEXT ADA SOUTH" was written on row 23, where the footer
   then overwrote it. I also made the truncated serving line leave room for "...", since "…" folds to three G0 cells.
+- Also by hand, after watching the pages in the video: the feed gives the next accessible station as a station id
+  ("NEXT ADA NORTH: 387, 4"), so `src/stations.js` (from the MTA Subway Stations dataset) now names it ("170 St (4)");
+  and a trailing "/" in the feed's line lists ("L/N/Q/R/W/") is dropped.
 - The session for tasks 8-16 stopped early after starting task 9; a second session (`p3-t9-15`) finished it.
 
-**Result.** Unit tests 58 -> 82 (phase 3 added 24, including a fast-check property that `wrap` never exceeds its
+**Result.** Unit tests 58 -> 84 (phase 3 added 26, including a fast-check property that `wrap` never exceeds its
 width and never drops a word); e2e checks 39 -> 42, run offline and live; lint 0.
 
 **Evidence:** `docs/kiro-sessions/phase3/` holds each session's terminal recording (`.cast`, asciinema), a text

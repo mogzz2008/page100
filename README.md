@@ -71,7 +71,7 @@ The `.kiro/` folder is part of the project:
 ## Tests
 
 ```bash
-npm test                         # 82 unit tests (node:test), incl. fast-check property tests
+npm test                         # 84 unit tests (node:test), incl. fast-check property tests
 node tools/e2e.mjs               # 42 end-to-end checks in Chrome, live feeds
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```
@@ -79,7 +79,8 @@ node tools/e2e.mjs --offline     # same checks with every third-party request bl
 ## Data sources
 
 Hacker News API · MTA GTFS-RT subway alerts and elevator/escalator (ENE) outage, planned-outage and equipment feeds · Open-Meteo forecast and
-geocoding · Wikipedia REST "on this day". All keyless and CORS-enabled. Page 100 is not affiliated with
+geocoding · Wikipedia REST "on this day". All keyless and CORS-enabled. Station names for "next accessible station" come from the
+MTA Subway Stations dataset (data.ny.gov), bundled as `src/stations.js`. Page 100 is not affiliated with
 the BBC, ITV, the MTA or any data provider.
 
 ## License

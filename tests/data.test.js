@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES } from '../src/data.js';
+import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES, nextAdaStation } from '../src/data.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 
@@ -134,8 +134,8 @@ test('elevatorDetours: joins on equipment/equipmentno and returns altRoute', () 
   assert.equal(out[0].altRoute, '');
   assert.equal(out[1].station, 'Z St');
   assert.equal(out[1].altRoute, 'Take bus M1.');
-  assert.equal(out[1].nextNorth, '10, 1');
-  assert.equal(out[1].nextSouth, '20, 1');
+  assert.equal(out[1].nextNorth, '49 St (1)'); // station id 10 named from src/stations.js
+  assert.equal(out[1].nextSouth, nextAdaStation('20, 1'));
   assert.equal(out[1].shortDesc, 'Platform');
 });
 
@@ -213,4 +213,19 @@ test('upcomingOutages: loads upcoming.json fixture without throwing', () => {
   for (let i = 1; i < out.length; i++) {
     assert.ok(new Date(out[i].start) >= new Date(out[i - 1].start), `entry ${i} not in ascending order`);
   }
+});
+
+test('nextAdaStation: names the next accessible station from the real feed values', () => {
+  assert.equal(nextAdaStation('387, 4'), '170 St (4)');            // 161 St-Yankee Stadium, live feed
+  assert.equal(nextAdaStation('143, A'), 'Inwood-207 St (A)');     // 175 St fixture record
+  assert.equal(nextAdaStation('15, N, Q, R, W / 167, B, D, F / 229, M'), '14 St-Union Sq (N/Q/R/W) +2');
+  assert.equal(nextAdaStation('99999, Z'), '99999, Z');            // unknown id: keep what the feed said
+  assert.equal(nextAdaStation(''), '');
+  assert.equal(nextAdaStation(undefined), '');
+});
+
+test('upcomingOutages: a trailing "/" in the feed\'s line list is dropped', () => {
+  // 14 St-Union Sq in the live planned-outage feed on Nov 28, 2026 had trainno "L/N/Q/R/W/".
+  const rec = { ...fx('upcoming.json')[0], station: '14 St-Union Sq', trainno: 'L/N/Q/R/W/' };
+  assert.equal(upcomingOutages([rec])[0].lines, 'L/N/Q/R/W');
 });

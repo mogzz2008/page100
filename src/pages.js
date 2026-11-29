@@ -206,6 +206,15 @@ export function elevatorPages(outages, live) {
 }
 
 /** Step-free detour pages (page 320). One or more physical subpages per outage. */
+/** "NEXT ADA NORTH: 170 St (4)" in 38 columns: drop the "+N" extra stops, then the lines, before cutting the name. */
+function nextAdaLine(dir, v) {
+  const label = `NEXT ADA ${dir}: `;
+  for (const t of [v, v.replace(/ \+\d+$/, ''), v.replace(/ \+\d+$/, '').replace(/ \([^)]*\)$/, '')]) {
+    if (label.length + t.length <= 38) return label + t;
+  }
+  return fit(label + v, 38);
+}
+
 export function detourPages(detours, live) {
   const pages = [];
 
@@ -259,7 +268,7 @@ export function detourPages(detours, live) {
       const serv1 = servLines[0] || '';
       const serv2 = servLines[1] || '';
       const serv3 = servLines[2]
-        ? (servLines[3] ? fit(servLines[2], 35) + '...' : servLines[2])
+        ? (servLines[3] ? `${wrap(servLines.slice(2).join(' '), 35)[0]}...` : servLines[2])
         : '';
       b.put(5, 0, C.ALPHA_WHITE, fit(serv1, 38));
       if (serv2) b.put(6, 0, C.ALPHA_WHITE, fit(serv2, 38));
@@ -279,8 +288,8 @@ export function detourPages(detours, live) {
         }
         // Next ADA stations on rows 21-22 (row 23 is the footer)
         let nextRow = 21;
-        if (d.nextNorth) b.put(nextRow++, 0, C.ALPHA_CYAN, fit(`NEXT ADA NORTH: ${d.nextNorth}`, 38));
-        if (d.nextSouth) b.put(nextRow,   0, C.ALPHA_CYAN, fit(`NEXT ADA SOUTH: ${d.nextSouth}`, 38));
+        if (d.nextNorth) b.put(nextRow++, 0, C.ALPHA_CYAN, nextAdaLine('NORTH', d.nextNorth));
+        if (d.nextSouth) b.put(nextRow,   0, C.ALPHA_CYAN, nextAdaLine('SOUTH', d.nextSouth));
       } else {
         // Continuation: text from row 10 (row 9 holds ...CONTINUED)
         chunk.forEach((line, j) => b.put(10 + j, 0, C.ALPHA_WHITE, line));
@@ -335,7 +344,7 @@ export function upcomingPages(outages, live) {
       // Show up to 2 lines; if a 3rd line would be needed, end line 2 with ellipsis
       const line1 = servLines[0] || '';
       const line2 = servLines[1]
-        ? (servLines[2] ? fit(servLines[1], 35) + '...' : servLines[1])
+        ? (servLines[2] ? `${wrap(servLines.slice(1).join(' '), 35)[0]}...` : servLines[1])
         : '';
       b.put(y + 1, 0, C.ALPHA_WHITE, fit(line1, 38));
       if (line2) b.put(y + 2, 0, C.ALPHA_WHITE, fit(line2, 38));
