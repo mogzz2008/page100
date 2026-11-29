@@ -59,6 +59,38 @@ async def main():
         words[s['id']] = align(w, text)
     json.dump(words, open('out/words.json', 'w'), indent=0)
 
+def anchor_times(asr, script):
+    """Time every script token: tokens that match a heard word (in order) are anchors; the rest are spread
+    between neighbouring anchors by length. Robust to numbers heard as digits ("six six six" -> "666")."""
+    norm = lambda x: re.sub(r'[^0-9a-z]', '', x.lower())
+    if not asr:
+        return [[i * 0.4, i * 0.4 + 0.4, t] for i, t in enumerate(script)]
+    times = [None] * len(script); k = 0
+    for i, t in enumerate(script):
+        for j in range(k, min(k + 4, len(asr))):        # look a few heard words ahead
+            if norm(asr[j][2]) == norm(t) and norm(t):
+                times[i] = (asr[j][0], asr[j][1]); k = j + 1; break
+    start, end = asr[0][0], asr[-1][1]
+    if times[0] is None: times[0] = (start, None)
+    if times[-1] is None: times[-1] = (None, end)
+    i = 0
+    while i < len(script):
+        if times[i] is not None and times[i][0] is not None and times[i][1] is not None:
+            i += 1; continue
+        a = i - 1 if i > 0 else None
+        b = i
+        while b < len(script) and (times[b] is None or times[b][0] is None or times[b][1] is None) and not (b > i and times[b] and times[b][1] is None and times[b][0] is None):
+            b += 1
+            if b < len(script) and times[b] is not None and times[b][0] is not None and times[b][1] is not None: break
+        t0 = times[a][1] if a is not None else start
+        t1 = times[b][0] if b < len(script) and times[b] and times[b][0] is not None else end
+        seg = list(range(i, min(b, len(script))))
+        tot = sum(len(script[x]) + 1 for x in seg) or 1; c = t0
+        for x in seg:
+            d = (t1 - t0) * (len(script[x]) + 1) / tot; times[x] = (c, c + d); c += d
+        i = b
+    return [[a, b, t] for (a, b), t in zip(times, script)]
+
 def clone():
     """Synthesize each scene with the cloned voice, then time the script's words with faster-whisper."""
     from faster_whisper import WhisperModel
@@ -66,21 +98,25 @@ def clone():
     words = {}
     for s in scenes:
         text = s['text'].replace('COUNT', count)
+        say = s.get('say', s['text']).replace('COUNT', count)   # what the voice reads (same words, phonetic spellings)
         wav = f"out/{s['id']}.wav"
-        subprocess.run([sys.executable if not os.path.exists('/workspace/voice-clone/venv-xtts/bin/python') else '/workspace/voice-clone/venv-xtts/bin/python', SAY, text, wav], check=True)
+        pre = f"/workspace/voice-clone/kiroween/{s['id']}.wav"   # already rendered by the voice-clone job for this exact text?
+        tsv = dict(l.rstrip('\n').split('\t', 1) for l in open('/workspace/voice-clone/kiroween/scenes.tsv') if '\t' in l) if os.path.exists('/workspace/voice-clone/kiroween/scenes.tsv') else {}
+        if os.path.getsize(pre) if os.path.exists(pre) else 0:
+            if tsv.get(s['id'], '').strip() == say.strip():
+                subprocess.run(['cp', pre, wav], check=True)
+            else:
+                subprocess.run([SAY, say, wav, '--nfe', '16'], check=True)
+        else:
+            subprocess.run([SAY, say, wav, '--nfe', '16'], check=True)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse',
                         '-ar', '24000', '-ac', '1', '-b:a', '160k', f"out/{s['id']}.mp3"], check=True)
-        segs, _ = model.transcribe(f"out/{s['id']}.mp3", word_timestamps=True, language='en')
+        import numpy as np   # pass PCM: faster-whisper's own decoder trips over this PyAV version
+        pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', f"out/{s['id']}.mp3", '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout
+        segs, _ = model.transcribe(np.frombuffer(pcm, np.int16).astype(np.float32) / 32768, word_timestamps=True, language='en', vad_filter=False, condition_on_previous_text=False)
         asr = [w for sg in segs for w in sg.words]
         script = text.split()
-        if len(asr) == len(script):
-            words[s['id']] = [[w.start, w.end, t] for w, t in zip(asr, script)]
-        else:  # spread the script words over the spoken span, weighted by length
-            a, b = (asr[0].start, asr[-1].end) if asr else (0.0, 1.0)
-            tot = sum(len(t) + 1 for t in script); t0 = a; w = []
-            for t in script:
-                d = (b - a) * (len(t) + 1) / tot; w.append([t0, t0 + d, t]); t0 += d
-            words[s['id']] = w
+        words[s['id']] = anchor_times([(w.start, w.end, w.word) for w in asr], script)
         print(s['id'], 'asr words', len(asr), 'script words', len(script))
     json.dump(words, open('out/words.json', 'w'), indent=0)
 

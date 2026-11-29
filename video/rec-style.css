@@ -23,3 +23,5 @@ html, body { overflow: hidden; }
 .ov .tag { margin-top: 30px; font-size: 22px; color: #f0f; letter-spacing: 4px; animation: pop .7s .24s cubic-bezier(.2,1.4,.3,1) both; }
 .ov.out { opacity: 0; transition: opacity .45s; }
 @keyframes pop { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+body:has(.ov:not(.out)) #gcur { opacity: 0; transition: opacity .2s; } /* no pointer over title cards */
+.ov .url { margin-top: 26px; font-size: 30px; color: #fff; letter-spacing: 2px; animation: pop .7s .36s cubic-bezier(.2,1.4,.3,1) both; }

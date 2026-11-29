@@ -77,6 +77,7 @@ async function cursorTo(x, y, ms = 360) {
         if (p < 1) requestAnimationFrame(tick); else res();
       };
       requestAnimationFrame(tick);
+      setTimeout(() => { c.style.left = `${x}px`; c.style.top = `${y}px`; res(); }, ms + 400); // never wait on a stalled rAF
     });
   }, { x, y, ms });
 }
@@ -136,6 +137,7 @@ await sleep(600);
 const starts = {}; const ends = {};
 async function scene(id, fn) {
   starts[id] = (Date.now() - t0) / 1000;
+  console.log('scene', id, starts[id].toFixed(1));
   const end = Date.now() + (dur[id] + PAD) * 1000;
   await fn();
   const left = end - Date.now();
@@ -239,7 +241,7 @@ await scene('s8', async () => {
   await settle(300);
   await kick('OFFLINE?', 'RECORDED<br>FEED', 'Fixtures, labelled honestly');
   await sleep(Math.max(1500, (dur.s8 - 4.2) * 1000));
-  await overlay('<h1>PAGE 100</h1><p>back on air</p><div class="tag">KIROWEEN 2026 · OPEN SOURCE · MIT</div>');
+  await overlay('<h1>PAGE 100</h1><p>back on air</p><div class="tag">KIROWEEN 2026 · OPEN SOURCE · MIT</div><div class="url">mogzz2008.github.io/page100</div>');
 });
 await sleep(1500);
 ff.stdin.write('q');
