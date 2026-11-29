@@ -142,3 +142,27 @@ Requirement numbers refer to `requirements.md`. Design section numbers refer to 
   reasons (e.g. "Under Investigation" -> "Investigating", "Planned Work" stays) and, if it still does not
   fit, drop the reason before the time: the return time must always be complete.
   *Test:* `tests/pages.test.js` — with the real "Under Investigation" fixture record, the 310 row contains the full `Back <d> <MON> <hh:mm><am|pm>`.
+
+- [ ] **Task 17 — Page 321 rows collide with the footer** *(Req 2, found in review of docs/screenshots/321.png)*
+  Five 4-row entries starting at row 5 run into row 22, so the fifth entry overprints the
+  "N PLANNED ADA ELEVATOR OUTAGES" line ("...OUTAGES ntenance"). The LINES column (8 wide) also cuts
+  "L/N/Q/R/W" to "L/N/Q/R/", and the serving text is cut after one line ("Mezzanine to platform for Far").
+  Use 4 entries per subpage, each exactly 4 rows: station + lines + start; serving wrapped to 2 lines
+  (ellipsis "…" only if a third line would be needed); BACK + reason. Columns: station 20, lines 10, start 8.
+  No entry may write on row 21 or below; the count line stays on row 22.
+  *Test:* `tests/pages.test.js` — with the 64-record live-sized input every 321 subpage has nothing from an
+  entry on rows 21+, and "L/N/Q/R/W" appears in full.
+
+- [ ] **Task 18 — Page 320 masthead counter matches the subpage counter** *(Req 1.6, found in review of docs/screenshots/320.png)*
+  The masthead says "1/15" (detour index) while the status bar says "1/24" (physical subpage), and a
+  continuation shows "1+/15". Teletext readers expect one counter: use the physical subpage number over
+  the total number of subpages (e.g. "1/24", "2/24") in the masthead too. Keep "...CONTINUED" on
+  continuation subpages.
+  *Test:* every 320 subpage's masthead counter equals `${i+1}/${pages.length}`.
+
+- [ ] **Task 19 — Page 320 "serving" text cut mid-sentence** *(Req 1.3)*
+  Serving is wrapped to 38 and only 2 lines are shown, so "B/D mezzanine to Woodlawn-bound 4 platform and
+  mezzanine for" loses its end. Show up to 3 serving lines (rows 5-7) and move BACK/REASON to row 8; the
+  detour body starts one row lower (shrink BODY_FIRST/BODY_CONT by one so nothing reaches row 21). If the
+  serving text needs more than 3 lines, end the third line with "…".
+  *Test:* with the real 161 St-Yankee Stadium fixture record, the full serving text (or a "…" ending) is on the page and no body row is beyond row 20.

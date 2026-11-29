@@ -1,50 +1,11 @@
 [
- {
-  "id": "s1",
-  "text": "Teletext went dark in 2012. This is Page 100: a real teletext decoder, resurrected for Kiroween, and running on live data."
- },
- {
-  "id": "s2",
-  "text": "Type three digits and the header rolls through page numbers, waiting for your page to come round, just like a TV in 1985. Every screen is twenty five rows of forty seven-bit codes, decoded with the real Level 1 rules: set-after colours, new background, double height, flash, and mosaic graphics."
- },
- {
-  "id": "s3",
-  "text": "Page one oh one is a live headline service from Hacker News, and every story gets a page of its own."
- },
- {
-  "id": "s4",
-  "text": "Page three hundred is a New York subway status board, built from the MTA's live alert feed. The worst alert on each line wins, and the details rotate through subpages, exactly like the old carousels."
- },
- {
-  "id": "s5",
-  "text": "Three ten is step-free watch: every elevator and escalator out of service right now."
- },
- {
-  "id": "s6",
-  "text": "Weather lives on four hundred, for Elmhurst, or for any city you type."
- },
- {
-  "id": "s7",
-  "text": "Six hundred is a gallery drawn in two by three sixels. And eight eight eight hides a concealed line, until you press reveal."
- },
- {
-  "id": "s7b",
-  "text": "Phase two added a hidden ghost story on six six six."
- },
- {
-  "id": "s7c",
-  "text": "A subtitle ticker on eight oh one carries the latest headlines in boxed teletext, and property tests throw thousands of random pages at the decoder."
- },
- {
-  "id": "s8",
-  "text": "Seven hundred lets you make your own page. Insert real control codes, paint sixels, and share it as a link, in the same format teletext artists still use."
- },
- {
-  "id": "s9",
-  "text": "The dot kiro folder carries the steering rules for the forty by twenty five grid, a requirements, design and tasks spec, hooks that run the tests on every save, and a custom agent. Phase two was built by running its spec task by task in Kiro's command line, with those steering files, hooks and that agent loaded."
- },
- {
-  "id": "s10",
-  "text": "If a feed goes down, the page falls back to a recorded copy and says so. Ninety seven automated checks, no build step, MIT licensed. Page 100. Back on air."
- }
+ {"id": "h1", "kicker": "8:00 AM · QUEENS", "text": "Eight a.m. in Queens. If you use a wheelchair, push a stroller, or haul a suitcase, one broken elevator can wreck your whole trip."},
+ {"id": "h2", "kicker": "PAGE 100", "text": "Page 100 tells you before you leave, and now it tells you how to get around it. It's teletext, resurrected for Kiroween, running on live New York data."},
+ {"id": "s2", "kicker": "THE REAL DECODER", "text": "Teletext went dark in 2012. Type three digits, and the header rolls until your page comes round. Every screen is twenty-five rows of forty seven-bit codes, decoded with the same rules a 1980s TV chip used."},
+ {"id": "s3", "kicker": "P300 · SUBWAY", "text": "Page three hundred is the subway: the worst alert on every line, straight from the MTA's live feed, with the details rotating through subpages."},
+ {"id": "s4", "kicker": "P310 · P320 · P321", "text": "Three ten lists every elevator and escalator out right now. Press red for three twenty: the MTA's own step-free detour for each broken lift, and the next accessible stations. Three twenty-one shows the closures planned for the days ahead."},
+ {"id": "s5", "kicker": "P101 · P400", "text": "Headlines from Hacker News on one oh one, and the weather for Elmhurst, or any city you type, on four hundred."},
+ {"id": "s6", "kicker": "P666 · P801 · P700", "text": "And for Kiroween: a hidden ghost story on six six six, a boxed subtitle ticker on eight oh one, and an editor on seven hundred that paints real control codes and shares pages as links."},
+ {"id": "s7", "kicker": "BUILT WITH KIRO", "text": "Page 100 is built with Kiro. Steering holds the forty by twenty-five rules, and every feature starts as a spec. Here, Kiro CLI builds phase three: the fetch MCP server reads the live MTA feeds, a hook runs the tests on every save, and they go green."},
+ {"id": "s8", "kicker": "BACK ON AIR", "text": "If a feed fails, the screen says recorded feed instead of pretending. COUNT automated checks, no build step, MIT licensed. Page 100. Back on air."}
 ]
