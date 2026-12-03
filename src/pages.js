@@ -50,7 +50,7 @@ export function indexPage() {
     [101, 'NEWS',           'Top stories, live',     C.ALPHA_WHITE],
     [300, 'SUBWAY',         'NYC line status',        C.ALPHA_CYAN],
     [310, 'ELEVATORS',      'Step-free outages',      C.ALPHA_CYAN],
-    [330, 'STATION CHECK',  'Is my stop step-free?',  C.ALPHA_CYAN],
+    [330, 'STATION CHECK',  'Lifts at my stop',       C.ALPHA_CYAN],
     [400, 'WEATHER',        'Now + 5 days',           C.ALPHA_YELLOW],
     [500, 'ON THIS DAY',    'History bulletins',      C.ALPHA_GREEN],
     [600, 'MOSAIC GALLERY', 'Art in sixels',          C.ALPHA_MAGENTA],
@@ -58,11 +58,13 @@ export function indexPage() {
     [888, 'ABOUT',          'How it works',           C.ALPHA_WHITE],
     [801, 'SUBTITLES',      'HN headline ticker',     C.ALPHA_RED],
   ];
-  // 10 items × stride 1 = rows 6–15; leave rows 16-22 for the prompt hint.
+  // Grouped like a real index: live services, features, extras (rows 6-10, 12-14, 16-17).
+  const ROW_FOR = [6, 7, 8, 9, 10, 12, 13, 14, 16, 17];
   rows.forEach(([n, name, desc, col], i) => {
-    const y = 6 + i;
+    const y = ROW_FOR[i];
     b.put(y, 0, col, fit(name, 16), C.ALPHA_WHITE, fit(desc, 18), C.ALPHA_YELLOW, String(n));
   });
+  b.put(20, 0, C.ALPHA_GREEN, 'NEW', C.ALPHA_WHITE, 'Is YOUR station step-free? P330');
   b.put(23, 0, C.ALPHA_CYAN, 'Type a page number or R G Y C keys.');
   fastext(b, FASTEXT[100]);
   return b.build();
