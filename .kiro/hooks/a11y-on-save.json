@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Accessibility tests on save",
+      "trigger": "PostFileSave",
+      "matcher": "(src/transcript\\.js|src/stations\\.js|src/app\\.js|index\\.html)$",
+      "action": {
+        "type": "command",
+        "command": "node --test tests/teletext.test.js tests/pages.test.js tests/property.test.js"
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ subsequent code is written.
 
 ## Session K — Kiro tooling (do this first)
 
-- [ ] **Task E1 — `.kiro/steering/accessibility.md`** *(Req 4.1 / Design §13.1)*
+- [x] **Task E1 — `.kiro/steering/accessibility.md`** *(Req 4.1 / Design §13.1)*
   Create `.kiro/steering/accessibility.md` with frontmatter `inclusion: always`. Content:
   - Canvas MUST carry `aria-label` naming the page on air (page number, title, subpage count).
   - App MUST keep `role="region"` `aria-live="polite"` region updated on every navigation.
@@ -23,7 +23,7 @@ subsequent code is written.
     so a screen reader announces what the user should type.
   *Test:* No code test; verified by review. Steering file must be loadable as a resource.
 
-- [ ] **Task E2 — `.kiro/hooks/a11y-on-save.json`** *(Req 4.2 / Design §13.2)*
+- [x] **Task E2 — `.kiro/hooks/a11y-on-save.json`** *(Req 4.2 / Design §13.2)*
   Create `.kiro/hooks/a11y-on-save.json`:
   ```json
   {
@@ -44,7 +44,7 @@ subsequent code is written.
   *Test:* Save `src/transcript.js` after Task A3 and confirm the hook fires (output visible
   in the CLI). No separate automated test for the hook itself.
 
-- [ ] **Task E3 — `.kiro/agents/a11y-reviewer.json`** *(Req 4.3 / Design §13.3)*
+- [x] **Task E3 — `.kiro/agents/a11y-reviewer.json`** *(Req 4.3 / Design §13.3)*
   Create `.kiro/agents/a11y-reviewer.json`:
   ```json
   {
