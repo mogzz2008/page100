@@ -315,7 +315,7 @@ subsequent code is written.
 
 ## Session D — Tests and E2E
 
-- [ ] **Task D1 — Full test suite for new units** *(Req 3.1 / Design §14.1–14.3)*
+- [x] **Task D1 — Full test suite for new units** *(Req 3.1 / Design §14.1–14.3)*
   Ensure all tests from Sessions A and B are in place and passing:
   - `tests/data.test.js`: `normaliseStation`, `matchStation`, `stationStatus`.
   - `tests/pages.test.js`: `stationCheckPage`, `didYouMeanPage`, `stationResultPages`,
@@ -325,7 +325,7 @@ subsequent code is written.
   - `tests/magazine.test.js`: 330 routing, stationCheck feed loader.
   Run `node --test tests/*.test.js`; all pass.
 
-- [ ] **Task D2 — E2E: page 330 search** *(Req 3.3 / Design §14.6)*
+- [x] **Task D2 — E2E: page 330 search** *(Req 3.3 / Design §14.6)*
   In `tools/e2e.mjs`:
   - Add 330 to the main page-render loop.
   - After navigating to 330, type a station name and press Enter; assert the query appears
@@ -335,7 +335,7 @@ subsequent code is written.
   - Assert pressing Esc from the prompt returns to 330 prompt (no crash).
   *Proves:* Req 3.3 — 330 search and pick work live and offline.
 
-- [ ] **Task D3 — E2E: transcript region** *(Req 3.3 / Design §14.6)*
+- [x] **Task D3 — E2E: transcript region** *(Req 3.3 / Design §14.6)*
   In `tools/e2e.mjs`:
   - After loading page 100, assert `document.getElementById('transcript')` exists and
     `textContent` is non-empty.
@@ -349,7 +349,7 @@ subsequent code is written.
 
 ## Final validation
 
-- [ ] **Task F1 — Full test run** *(all requirements)*
+- [x] **Task F1 — Full test run** *(all requirements)*
   Run `node --test tests/*.test.js` — all tests pass.
   Run `node tools/e2e.mjs --offline` — all checks pass.
   Verify no temporary files remain in the workspace.
@@ -362,7 +362,7 @@ The a11y-reviewer agent (Task E3) runs after Task F1 completes and reviews the f
 against `requirements.md` and `.kiro/steering/accessibility.md`. It appends its findings as new
 numbered tasks below. The teletext-editor agent then implements each finding test-first.
 
-- [ ] **Task R0 — Trigger the a11y-reviewer agent**
+- [ ] **Task R0 — Trigger the a11y-reviewer agent** (NOT RUN: the Kiro CLI account hit its monthly usage limit at 5:46 PM ET on Dec 3, during session D; the review below was done by us)
   After Task F1 passes, invoke the `a11y-reviewer` agent defined in
   `.kiro/agents/a11y-reviewer.json`. The agent will:
   1. Read `src/transcript.js`, `src/app.js`, and `index.html`.
@@ -374,7 +374,26 @@ numbered tasks below. The teletext-editor agent then implements each finding tes
   writes "No findings — all requirements met." Each finding task must include acceptance
   criteria and a test.
 
-<!-- The a11y-reviewer agent appends tasks R1, R2, ... here after Task R0 runs. -->
+### Session R — Review findings (by us, fixed by hand, Dec 3, 2026)
+
+Kiro hit its monthly usage limit in the middle of session D (its last e2e run failed with
+`UsageLimitReachedError`), so these findings were fixed by hand rather than sent back to Kiro.
+Each fix is its own commit marked "by hand".
+
+- [x] **R1 — Fixture honesty (Req 5.2).** Session A's `fixtures/station-check.json` used real equipment ids
+  but paraphrased text (serving, alternativeroute, reasons, dates). Rebuilt verbatim from the live feeds by
+  `tools/build-station-fixture.mjs`. All 118 tests still passed on the real data.
+- [x] **R2 — Lifts out first (Req 1.3).** Penn Station's first subpage listed three working lifts; the two that
+  were out were on later subpages. `stationStatus` now sorts OUT, PLANNED, then in service. Test added.
+- [x] **R3 — No mid-word cuts (Req 1.6).** Station name was cut to 14 chars in the masthead ("JACKSON H"),
+  headings and serving text were cut mid-word. Full name on row 3, subpage counter in the masthead, serving on
+  up to two lines, word-boundary "..." cuts, OUT line keeps the return time. Test added.
+- [x] **R4 — Transcript gaps (Req 2.2).** NO MATCH, the DID YOU MEAN list and carousel auto-rotate changed the
+  screen without updating `#transcript`. Now they do.
+- [x] **R5 — Esc (Req 1.1).** Esc on the 330 prompt reloaded 330, so there was no way out by keyboard (page numbers
+  type into the station name). Esc now clears the typed text, and Esc on an empty prompt leaves for 100. E2E added.
+- [x] **R6 — Index layout.** Session A fitted the 330 row by packing all ten index rows at stride 1; regrouped
+  (live / features / extras) with a NEW P330 line.
 
 ---
 
