@@ -2,9 +2,20 @@
 
 **Teletext went dark in 2012. Page 100 puts it back on air with live data.**
 
+**Try it live: https://mogzz2008.github.io/page100/** · Kiroween 2026, Resurrection category · MIT
+
+<p align="center"><img src="docs/media/page100.gif" width="460" alt="Typing 310 on the keypad: the header rolls until page 310 (step-free watch) comes round, the red key opens 320 (the MTA's own step-free detour for a broken lift), then 600 (mosaic gallery)"></p>
+
+One broken elevator can wreck a subway trip if you use a wheelchair, push a stroller or carry a suitcase.
+Page 100 shows every lift that is out right now (310), the MTA's own detour around it plus the nearest
+accessible stations (320), and the closures planned for the days ahead (321), on a screen you can read from
+across the room.
+
 Page 100 is a real Level 1 teletext decoder in the browser. Pages are stored the way they were
 broadcast (25 rows of 40 seven-bit codes, colour and graphics as spacing attributes), decoded with
 the same rules a 1980s TV chip used, and filled with live, keyless feeds:
+
+<p align="center"><img src="docs/media/pages.jpg" alt="Eight live pages: 300 subway status, 310 step-free watch, 320 step-free detours, 400 weather, 500 on this day, 666 ghost story, 600 mosaic gallery, 801 Hacker News ticker"></p>
 
 | Page | What's on |
 |---|---|
@@ -71,7 +82,7 @@ The `.kiro/` folder is part of the project:
 ## Tests
 
 ```bash
-npm test                         # 84 unit tests (node:test), incl. fast-check property tests
+npm test                         # 85 unit tests (node:test), incl. fast-check property tests
 node tools/e2e.mjs               # 42 end-to-end checks in Chrome, live feeds
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```

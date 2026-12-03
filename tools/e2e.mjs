@@ -114,7 +114,11 @@ await page.keyboard.type('666'); await settle(666);
 {
   const s666 = await st();
   check('page 666 loads with 4+ subpages', s666.showing === 666 && s666.n >= 4, `subpages=${s666.n}`);
-  // Cycle through subpages with ArrowRight; wait for sub state to advance rather than sleeping.
+  // Hold first so the auto-rotate timer cannot advance a subpage under us (it raced on a busy machine),
+  // then cycle with ArrowRight and wait for the sub state rather than sleeping.
+  await page.keyboard.press('h');
+  await page.waitForFunction(() => window.__page100 && window.__page100.hold === true, { timeout: 5000 });
+  await page.evaluate(() => { window.__page100.sub = 0; });
   for (let expected = 1; expected <= 3; expected++) {
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction((exp) => window.__page100 && window.__page100.sub === exp, { timeout: 5000 }, expected);
@@ -129,6 +133,7 @@ await page.keyboard.type('666'); await settle(666);
   const litAfter666 = await lit();
   check('? reveals concealed text on page 666', litAfter666 > litBefore666, `${litBefore666.toFixed(4)} -> ${litAfter666.toFixed(4)}`);
   await shot('666-revealed');
+  await page.keyboard.press('h'); // release hold
 }
 
 // ── Page 801: subtitle ticker ─────────────────────────────────────────────

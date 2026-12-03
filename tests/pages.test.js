@@ -470,3 +470,15 @@ test('detourPages (real fixture): body stays in rows 10-20, both NEXT ADA lines 
   assert.equal(pi, pages.length);
   for (const p of pages) assert.ok(text(p, 23).includes('RECORDED FEED'), 'footer intact');
 });
+
+test('detourPages: a long detour says on its first subpage that it continues', () => {
+  const { ene, eq } = fx('detours.json');
+  const heraldsq = elevatorDetours(ene, eq).find((d) => d.equipment === 'EL213');
+  const pages = P.detourPages([heraldsq], false);
+  assert.ok(pages.length >= 2);
+  assert.match(text(pages[0], 9), /DETOUR:.*\(1\/\d+, MORE ON NEXT SUBPAGE\)/);
+  assert.match(text(pages[1], 9), /\.\.\.CONTINUED \(2\/\d+\)/);
+  const short = P.detourPages([{ ...heraldsq, altRoute: 'Use an adjacent elevator.' }], false);
+  assert.equal(short.length, 1);
+  assert.equal(text(short[0], 9).trim(), 'DETOUR:');
+});

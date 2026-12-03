@@ -1,50 +1,76 @@
 [
  {
   "id": "h1",
-  "kicker": "8:00 AM · QUEENS",
-  "text": "It's eight a.m. in Queens. If you use a wheelchair, push a stroller, or haul a suitcase, one broken elevator can wreck your whole trip."
+  "kicker": "QUEENS \u00b7 RIGHT NOW",
+  "text": "One broken elevator can wreck your whole commute. If you use a wheelchair, push a stroller, or haul a suitcase, Page 100 warns you before you leave, and shows you the way around it.",
+  "say": "One broken elevator can wreck your whole commute. If you use a wheelchair, push a stroller, or haul a suitcase, Page 100 warns you before you leave, and shows you the way around it.",
+  "lines": [
+   1
+  ]
  },
  {
   "id": "h2",
   "kicker": "PAGE 100",
-  "text": "Page 100 tells you before you leave, and now it tells you how to get around it. It's teletext, resurrected for Kiroween, running on live New York data.",
-  "say": "Page 100 tells you before you leave, and now it tells you how to get around it. It's teletext, resurrected for Keero-ween, running on live New York data."
+  "text": "This is teletext, resurrected for Kiroween: a real decoder, running on live New York data.",
+  "say": "This is teletext, resurrected for Keer-oh-ween: a real decoder, running on live New York data.",
+  "lines": [
+   2
+  ]
  },
  {
   "id": "s2",
   "kicker": "THE REAL DECODER",
-  "text": "Teletext went dark in 2012. Type three digits, and the header rolls until your page comes round. Every screen is twenty-five rows of forty codes, decoded with the rules a TV chip from the eighties used."
+  "text": "Type three digits, and the header rolls until your page comes round. Twenty-five rows of forty codes, decoded just like an eighties TV chip.",
+  "say": "Type three digits, and the header rolls until your page comes round. Twenty-five rows of forty codes, decoded just like an eighties TV chip.",
+  "lines": [
+   3
+  ]
  },
  {
   "id": "s3",
-  "kicker": "P300 · SUBWAY",
-  "text": "Page three hundred is the subway: the worst alert on every line, straight from the MTA's live feed, with the details rotating through subpages."
+  "kicker": "P300 \u00b7 SUBWAY",
+  "text": "Page three hundred: the worst alert on every subway line, live from the MTA.",
+  "say": "Page three hundred: the worst alert on every subway line, live from the MTA.",
+  "lines": [
+   4
+  ]
  },
  {
   "id": "s4",
-  "kicker": "P310 · P320 · P321",
-  "text": "Three ten lists every elevator and escalator out right now. Press red for three twenty: the MTA's own step-free detour for each broken lift, and the next accessible stations. Three twenty-one shows the closures planned for the days ahead."
- },
- {
-  "id": "s5",
-  "kicker": "P101 · P400",
-  "text": "Headlines from Hacker News on one oh one, and the weather for Elmhurst, or any city you type, on four hundred."
+  "kicker": "P310 \u00b7 P320",
+  "text": "Three ten lists every elevator out right now. Press red, and three twenty shows the MTA's own step-free detour, plus the next accessible station.",
+  "say": "Three ten lists every elevator out right now. Press red, and three twenty shows the MTA's own step-free detour, plus the next accessible station.",
+  "lines": [
+   5
+  ]
  },
  {
   "id": "s6",
-  "kicker": "P666 · P801 · P700",
-  "text": "For Kiroween, there's a hidden ghost story on six six six, a boxed subtitle ticker on eight oh one, and an editor on seven hundred that paints real control codes and shares pages as links.",
-  "say": "For Keero-ween, there's a hidden ghost story on six six six, a boxed subtitle ticker on eight oh one, and an editor on seven hundred that paints real control codes and shares pages as links."
+  "kicker": "P666 \u00b7 P700",
+  "text": "For Kiroween, there's a hidden ghost story on six six six, and an editor on seven hundred that paints real control codes.",
+  "say": "For Keer-oh-ween, there's a hidden ghost story on six six six, and an editor on seven hundred that paints real control codes.",
+  "lines": [
+   6
+  ]
  },
  {
   "id": "s7",
   "kicker": "BUILT WITH KIRO",
-  "text": "Kiro builds Page 100's newer phases, each from a spec. Here, Kiro CLI builds phase three: the fetch MCP server reads the live MTA feeds, a hook runs the tests on every save, catches a failure, and Kiro fixes it until they go green.",
-  "say": "Keero builds Page 100's newer phases, each from a spec. Here, Keero CLI builds phase three: the fetch MCP server reads the live MTA feeds, a hook runs the tests on every save, catches a failure, and Keero fixes it until they go green."
+  "text": "Page 100 was built with Kiro, spec first. A steering file holds the teletext rules, and each phase starts as requirements: user stories and acceptance criteria. Then a design, then a checklist of tasks. Kiro reads live data through MCP. Here, the fetch server pulls the real MTA elevator feeds, so the design uses the field names the feed actually sends. And hooks keep it honest: every save runs the unit tests. When one fails, Kiro reads the error, fixes the code, re-runs the suite, and all seventy-six tests go green.",
+  "say": "Page 100 was built with Keer-oh, spec first. A steering file holds the teletext rules, and each phase starts as requirements: user stories and acceptance criteria. Then a design, then a checklist of tasks. Keer-oh reads live data through MCP. Here, the fetch server pulls the real MTA elevator feeds, so the design uses the field names the feed actually sends. And hooks keep it honest: every save runs the unit tests. When one fails, Keer-oh reads the error, fixes the code, re-runs the suite, and all seventy-six tests go green.",
+  "lines": [
+   7,
+   8,
+   9
+  ]
  },
  {
   "id": "s8",
   "kicker": "BACK ON AIR",
-  "text": "If a feed fails, the screen says recorded feed instead of pretending. COUNT automated checks, no build step, MIT licensed: Page 100, back on air."
+  "text": "If a feed fails, the screen says recorded feed instead of pretending. No build step, COUNT automated checks, MIT licensed. Page 100: back on air.",
+  "say": "If a feed fails, the screen says recorded feed instead of pretending. No build step, COUNT automated checks, MIT licensed. Page 100: back on air.",
+  "lines": [
+   10
+  ]
  }
 ]

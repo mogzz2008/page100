@@ -86,3 +86,10 @@ width and never drops a word); e2e checks 39 -> 42, run offline and live; lint 0
 **Evidence:** `docs/kiro-sessions/phase3/` holds each session's terminal recording (`.cast`, asciinema), a text
 rendering with start/finish times (`.txt`) and Kiro's saved session log (`.jsonl`). Commits are marked `(Kiro)`.
 Still not used: the Kiro IDE, Kiro Web, Crew and Powers.
+
+## After phase 3 (by hand, Dec 3, 2026)
+
+Two small fixes made without Kiro, after a final review: page 320 now says on a long detour's first subpage
+that it continues (`DETOUR: (1/2, MORE ON NEXT SUBPAGE)`, and `...CONTINUED (2/2)` on the next), with a new
+unit test; and the e2e 666 check holds subpages before stepping through them, because the 9-second auto-rotate
+could race it on a busy machine. Unit tests 84 -> 85; e2e 42/42 live and offline.

@@ -274,7 +274,7 @@ export function detourPages(detours, live) {
       if (serv2) b.put(6, 0, C.ALPHA_WHITE, fit(serv2, 38));
       if (serv3) b.put(7, 0, C.ALPHA_WHITE, fit(serv3, 38));
       b.put(8, 0, C.ALPHA_CYAN, fit(`BACK: ${shortDate(d.back)}  REASON: ${d.reason || 'TBC'}`, 38));
-      if (isContinuation) b.put(9, 0, C.ALPHA_MAGENTA, '...CONTINUED');
+      if (isContinuation) b.put(9, 0, C.ALPHA_MAGENTA, `...CONTINUED (${ci + 1}/${chunks.length})`);
 
       if (!isContinuation) {
         // First subpage: DETOUR label on row 9, text from row 10
@@ -283,7 +283,9 @@ export function detourPages(detours, live) {
         } else if (!rawAlt) {
           b.put(9, 0, C.ALPHA_YELLOW, 'NO ALT ROUTE PROVIDED');
         } else {
-          b.put(9, 0, C.ALPHA_GREEN, 'DETOUR:');
+          // Long detours say up front that the advice runs on, so the cut at row 20 never reads as the end.
+          if (chunks.length > 1) b.put(9, 0, C.ALPHA_GREEN, 'DETOUR:', C.ALPHA_MAGENTA, `(1/${chunks.length}, MORE ON NEXT SUBPAGE)`);
+          else b.put(9, 0, C.ALPHA_GREEN, 'DETOUR:');
           chunk.forEach((line, j) => b.put(10 + j, 0, C.ALPHA_WHITE, line));
         }
         // Next ADA stations on rows 21-22 (row 23 is the footer)
