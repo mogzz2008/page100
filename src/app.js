@@ -213,7 +213,11 @@ document.addEventListener('keydown', async (ev) => {
   }
   if (state.input === 'station') {
     if (k === 'Enter') { ev.preventDefault(); await submitStation(); return; }
-    if (k === 'Escape') { await goTo(330); return; }
+    // Esc clears what you typed; Esc on an empty prompt leaves for the index (Requirement 1.1).
+    if (k === 'Escape') {
+      if (state.query || state.error) { state.query = ''; state.error = ''; state.pages = [stationCheckPage('', '', state.lastStation)]; updateTranscript(); frame(); return; }
+      state.input = null; await goTo(100); return;
+    }
     if (k === 'Backspace') { state.query = state.query.slice(0, -1); }
     else if (/^[A-Za-z0-9 \-./]$/.test(k) && state.query.length < 30) state.query += k;
     else return;

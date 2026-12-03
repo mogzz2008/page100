@@ -112,10 +112,10 @@ check(`feeds ${offline ? 'fall back to recorded fixtures' : 'are live'}`, (await
   await page.keyboard.type('Herald');
   await new Promise((r) => setTimeout(r, 100));
   await page.keyboard.press('Escape');
-  // Esc reloads the prompt page (goTo(330)) — input stays 'station', query cleared
-  await settle(330);
+  // Esc with text typed clears it and stays on the prompt
+  await page.waitForFunction(() => window.__page100.input === 'station' && window.__page100.query === '', { timeout: 5000 });
   const afterEsc = await st();
-  check('D2: Esc from prompt stays on 330 prompt', afterEsc.showing === 330 && afterEsc.input === 'station', `showing=${afterEsc.showing} input=${afterEsc.input}`);
+  check('D2: Esc clears the typed station and stays on 330', afterEsc.showing === 330 && afterEsc.input === 'station', `showing=${afterEsc.showing} input=${afterEsc.input}`);
 
   // Test no-match error path
   await page.keyboard.type('330'); await settle(330);
@@ -125,6 +125,9 @@ check(`feeds ${offline ? 'fall back to recorded fixtures' : 'are live'}`, (await
   await new Promise((r) => setTimeout(r, 200));
   const noMatch = await page.evaluate(() => ({ error: window.__page100.error, input: window.__page100.input }));
   check('D2: no-match shows error on prompt', noMatch.error.length > 0 && noMatch.input === 'station', `error=${JSON.stringify(noMatch.error)}`);
+  // Esc twice: clear, then leave for the index, so page numbers work again
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await settle(100);
+  check('D2: Esc on an empty 330 prompt leaves for the index', (await st()).input === null);
 }
 
 // 310 red Fastext navigates to 320
