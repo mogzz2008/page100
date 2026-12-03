@@ -18,7 +18,7 @@
   <div class="set">
     <div id="tv" class="tv">
       <div class="bezel">
-        <canvas id="screen" aria-label="Teletext screen" role="img"></canvas>
+        <canvas id="screen" aria-label="Page 100, index" role="img"></canvas>
         <div class="glass"></div>
       </div>
       <div class="chin">
@@ -74,6 +74,11 @@
   </div>
   <p class="hint">Type a page number · <kbd>↑</kbd><kbd>↓</kbd> step · <kbd>R</kbd><kbd>G</kbd><kbd>Y</kbd><kbd>C</kbd> fastext · <kbd>?</kbd> reveal · <kbd>H</kbd> hold</p>
   <div id="toast" class="toast" role="status"></div>
+  <div id="transcript"
+       role="region"
+       aria-live="polite"
+       aria-label="Page transcript"
+       class="sr-only"></div>
 </main>
 <script type="module" src="src/app.js"></script>
 </body>

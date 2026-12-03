@@ -267,7 +267,7 @@ subsequent code is written.
     - Buffer is valid 40×25.
     - Add 330 to the existing `'routing resolves every advertised page offline'` test.
 
-- [ ] **Task C2 — `app.js` station input mode** *(Req 1.1, 1.2 / Design §8.1–8.3)*
+- [x] **Task C2 — `app.js` station input mode** *(Req 1.1, 1.2 / Design §8.1–8.3)*
   Add `state.input === 'station'` and `state.input === 'pick'` handling in the keydown handler.
   Add `submitStation()` and `resolveStation()` functions.
   - `submitStation()`: calls `matchStation(query, eq)` → error/pick/resolve branch.
@@ -279,7 +279,7 @@ subsequent code is written.
   *Test:* `tests/magazine.test.js` — routing test for 330 passes (Task C1); no unit test
   possible for app.js DOM code, so covered by E2E (Task D2).
 
-- [ ] **Task C3 — Fastext deep-link subpage** *(Req 1.4 / Design §6, §8.5)*
+- [x] **Task C3 — Fastext deep-link subpage** *(Req 1.4 / Design §6, §8.5)*
   Extend `goTo()` in `app.js` to accept an optional `subpageHint` option:
   ```js
   async function goTo(n, { animate = true, subpageHint = null } = {}) {
@@ -292,13 +292,13 @@ subsequent code is written.
   page and `links[0][2]` is defined, pass it as `subpageHint` to `goTo(320, { subpageHint })`.
   *Test:* E2E (Task D2).
 
-- [ ] **Task C4 — `#transcript` element in `index.html`** *(Req 2.1–2.3 / Design §10.1)*
+- [x] **Task C4 — `#transcript` element in `index.html`** *(Req 2.1–2.3 / Design §10.1)*
   Add a visually-hidden `role="region"` `aria-live="polite"` div with `id="transcript"` in
   `index.html`. Add the `.sr-only` CSS rule.
   Add `aria-label` to the existing `<canvas id="screen">` element.
   *Test:* `tests/magazine.test.js` does not cover HTML; verified by E2E (Task D3).
 
-- [ ] **Task C5 — `updateTranscript()` in `app.js`** *(Req 2.1–2.3 / Design §10.2–10.4)*
+- [x] **Task C5 — `updateTranscript()` in `app.js`** *(Req 2.1–2.3 / Design §10.2–10.4)*
   Import `pageTranscript` from `src/transcript.js`.
   Implement `updateTranscript()`: writes `pageTranscript(current(), { reveal: state.reveal })`
   to `document.getElementById('transcript').textContent`.

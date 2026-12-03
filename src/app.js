@@ -1,11 +1,13 @@
 // UI glue: the TV, the remote, the keyboard, the editor. Everything stateful about pages lives in magazine.js.
 import { createRenderer } from './render.js';
-import { makeFeeds } from './data.js';
+import { makeFeeds, stationStatus } from './data.js';
 import { headerRow, pressDigit, stepPage, searchSequence, resolvePage } from './magazine.js';
-import { FASTEXT, cityPromptPage } from './pages.js';
+import { FASTEXT, cityPromptPage, stationCheckPage, stationResultPages, didYouMeanPage } from './pages.js';
 import { C, COLS, ROWS, sixelBits, sixelCode, isMosaicGlyph, charToCode, blankPage } from './teletext.js';
 import { encodePage, decodePageHash } from './hash.js';
 import { createSound } from './sound.js';
+import { pageTranscript } from './transcript.js';
+import { matchStation } from './stations.js';
 
 const canvas = document.getElementById('screen');
 const tv = document.getElementById('tv');
@@ -20,10 +22,30 @@ const state = {
   flashOn: true, searching: false, link: null, input: null, query: '', error: '',
   place: undefined, editor: false, edit: { page: null, x: 1, y: 4, paint: false, color: C.MOS_YELLOW },
   fastext: FASTEXT[100],
+  lastStation: typeof localStorage !== 'undefined' ? localStorage.getItem('p100_last_station') || '' : '',
+  didYouMean: [],
 };
 window.__page100 = state; // exposed for the end-to-end checks
 
+const PAGE_TITLES = {
+  100: 'index', 101: 'headlines', 300: 'subway status', 310: 'elevator outages',
+  320: 'step-free detours', 321: 'planned outages', 330: 'station check',
+  400: 'weather', 401: 'city search', 500: 'on this day', 600: 'gallery',
+  700: 'editor', 801: 'subtitles', 888: 'about',
+};
+
 function current() { return state.pages[state.sub] || blankPage(); }
+
+/** Update the visually-hidden transcript region and canvas aria-label after navigation. */
+function updateTranscript() {
+  const page = state.editor ? state.edit.page : current();
+  const text = pageTranscript(page, { reveal: state.reveal });
+  document.getElementById('transcript').textContent = text;
+  // Update canvas aria-label: page number, title, subpage position
+  const title = PAGE_TITLES[state.showing] || '';
+  const sub = state.pages.length > 1 ? `, ${state.sub + 1} of ${state.pages.length}` : '';
+  canvas.setAttribute('aria-label', `Page ${state.showing}${title ? ', ' + title : ''}${sub}`);
+}
 
 function frame() {
   const page = (state.editor ? state.edit.page : current()).map((r) => r.slice());
@@ -37,7 +59,7 @@ function frame() {
 }
 
 let navId = 0;
-async function goTo(n, { animate = true } = {}) {
+async function goTo(n, { animate = true, subpageHint = null } = {}) {
   const id = ++navId;
   state.input = null; state.error = '';
   const from = state.showing;
@@ -57,9 +79,11 @@ async function goTo(n, { animate = true } = {}) {
   state.showing = n; state.pages = res.pages; state.sub = 0; state.live = res.live; state.link = res.link || null;
   state.input = res.input || null; state.editor = !!res.editor; state.reveal = false;
   state.fastext = pickFastext(res.pages[0]);
+  if (subpageHint != null) state.sub = Math.max(0, Math.min(subpageHint, res.pages.length - 1));
   if (from !== n || !animate) sound.play('found');
   if (state.editor) openEditor(res.pages[0]);
   history.replaceState(null, '', state.editor ? location.hash || '#' : `?p=${n}`);
+  updateTranscript();
   frame();
 }
 
@@ -89,6 +113,48 @@ async function submitCity() {
     state.error = String(e.message || e);
     state.pages = [cityPromptPage(state.query, state.error)]; frame();
   }
+}
+
+async function submitStation() {
+  const q = state.query.trim();
+  // If empty and lastStation is set, re-resolve the last station immediately.
+  if (!q) {
+    if (state.lastStation) { await resolveStation(state.lastStation); }
+    return;
+  }
+  const { eq } = (await feeds.stationCheck()).data;
+  const matches = matchStation(q, eq);
+  if (!matches.length) {
+    state.error = `NO MATCH FOR "${q.toUpperCase()}"`;
+    state.pages = [stationCheckPage(state.query, state.error, state.lastStation)];
+    frame();
+    return;
+  }
+  if (matches.length > 1) {
+    state.didYouMean = matches;
+    state.pages = [didYouMeanPage(matches)];
+    state.input = 'pick';
+    frame();
+    return;
+  }
+  await resolveStation(matches[0]);
+}
+
+async function resolveStation(stationName) {
+  const feedResult = await feeds.stationCheck();
+  const { ene, eq } = feedResult.data;
+  const result = stationStatus(stationName, ene, eq);
+  state.lastStation = stationName;
+  if (typeof localStorage !== 'undefined') localStorage.setItem('p100_last_station', stationName);
+  state.query = '';
+  state.error = '';
+  state.pages = stationResultPages(result, feedResult.live);
+  state.input = null;
+  state.sub = 0;
+  state.showing = 330;
+  state.live = feedResult.live;
+  updateTranscript();
+  frame();
 }
 
 // ---------- Editor ----------
@@ -143,6 +209,25 @@ document.addEventListener('keydown', async (ev) => {
     state.pages = [cityPromptPage(state.query, state.error)]; frame();
     return;
   }
+  if (state.input === 'station') {
+    if (k === 'Enter') { ev.preventDefault(); await submitStation(); return; }
+    if (k === 'Escape') { await goTo(330); return; }
+    if (k === 'Backspace') { state.query = state.query.slice(0, -1); }
+    else if (/^[A-Za-z0-9 \-./]$/.test(k) && state.query.length < 30) state.query += k;
+    else return;
+    ev.preventDefault();
+    state.pages = [stationCheckPage(state.query, state.error, state.lastStation)]; frame();
+    return;
+  }
+  if (state.input === 'pick') {
+    const d = parseInt(k, 10);
+    if (d >= 1 && d <= 8 && state.didYouMean[d - 1]) {
+      ev.preventDefault();
+      state.input = null;
+      await resolveStation(state.didYouMean[d - 1]);
+    }
+    return;
+  }
   if (state.editor) {
     const e = state.edit;
     if (k === 'Escape') { state.editor = false; closeEditor(); await goTo(100); return; }
@@ -159,21 +244,29 @@ document.addEventListener('keydown', async (ev) => {
   if (/^\d$/.test(k)) return digit(k);
   if (k === 'ArrowUp' || k === '+' || k === 'PageUp') return goTo(stepPage(state.showing, 1));
   if (k === 'ArrowDown' || k === '-' || k === 'PageDown') return goTo(stepPage(state.showing, -1));
-  if (k === 'ArrowRight' && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; return frame(); }
-  if (k === 'ArrowLeft' && state.pages.length > 1) { state.sub = (state.sub - 1 + state.pages.length) % state.pages.length; return frame(); }
+  if (k === 'ArrowRight' && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; updateTranscript(); return frame(); }
+  if (k === 'ArrowLeft' && state.pages.length > 1) { state.sub = (state.sub - 1 + state.pages.length) % state.pages.length; updateTranscript(); return frame(); }
   const fx = { r: 0, g: 1, y: 2, c: 3 }[k.toLowerCase()];
-  if (fx !== undefined) return goTo(fastLink(fx));
-  if (k === '?') { state.reveal = !state.reveal; return frame(); }
+  if (fx !== undefined) {
+    const link = (current().links || FASTEXT.default)[fx];
+    if (link?.[2] != null) return goTo(link[1], { subpageHint: link[2] });
+    return goTo(fastLink(fx));
+  }
+  if (k === '?') { state.reveal = !state.reveal; updateTranscript(); return frame(); }
   if (k.toLowerCase() === 'h') { state.hold = !state.hold; return frame(); }
   if (k.toLowerCase() === 'i') return goTo(100);
   if (k === 'Enter' && state.link) window.open(state.link, '_blank', 'noopener');
 });
 
 document.querySelectorAll('[data-digit]').forEach((b) => b.addEventListener('click', () => digit(b.dataset.digit)));
-document.querySelectorAll('.fast').forEach((b, i) => b.addEventListener('click', () => goTo(fastLink(i))));
+document.querySelectorAll('.fast').forEach((b, i) => b.addEventListener('click', () => {
+  const link = (current().links || FASTEXT.default)[i];
+  if (link?.[2] != null) return goTo(link[1], { subpageHint: link[2] });
+  return goTo(fastLink(i));
+}));
 document.getElementById('btn-up').addEventListener('click', () => goTo(stepPage(state.showing, 1)));
 document.getElementById('btn-down').addEventListener('click', () => goTo(stepPage(state.showing, -1)));
-document.getElementById('btn-reveal').addEventListener('click', () => { state.reveal = !state.reveal; frame(); });
+document.getElementById('btn-reveal').addEventListener('click', () => { state.reveal = !state.reveal; updateTranscript(); frame(); });
 document.getElementById('btn-hold').addEventListener('click', () => { state.hold = !state.hold; frame(); });
 document.getElementById('btn-index').addEventListener('click', () => goTo(100));
 
