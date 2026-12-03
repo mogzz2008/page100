@@ -819,14 +819,21 @@ export function stationResultPages(result, live) {
       b.put(y, 0, statusCol, prefix, C.ALPHA_WHITE, clip(eq.shortdescription.toUpperCase(), 28),
         ...(eq.ada ? [C.ALPHA_YELLOW, 'ADA'] : []));
       y++;
-      b.put(y, 0, C.ALPHA_WHITE, clip(eq.serving, 38));
+      // What it serves: up to two lines (3 items x 5 rows fill rows 6-20 exactly).
+      const serv = wrap(String(eq.serving || '').replace(/\s+/g, ' ').trim(), 38);
+      b.put(y, 0, C.ALPHA_WHITE, serv[0] || '');
       y++;
+      if (serv[1]) {
+        b.put(y, 0, C.ALPHA_WHITE, serv.length > 2 ? clip(serv.slice(1).join(' '), 38) : serv[1]);
+        y++;
+      }
       if (eq.status === 'OK') {
         b.put(y, 0, C.ALPHA_GREEN, 'IN SERVICE');
       } else if (eq.status === 'OUT') {
         const ert = eq.outage?.estimatedreturntoservice || '';
         const reason = eq.outage?.reason || '';
-        b.put(y, 0, C.ALPHA_RED, clip(`OUT: ${reason}. BACK ${shortDate(ert)}`, 38));
+        const outLine = `OUT  BACK ${shortDate(ert)}`; // the return time matters most; reason only if it fits
+        b.put(y, 0, C.ALPHA_RED, `${outLine}  ${reason}`.length <= 38 ? `${outLine}  ${reason}` : outLine);
       } else if (eq.status === 'PLANNED') {
         const start = eq.outage?.outagedate || '';
         const back = eq.outage?.estimatedreturntoservice || '';
