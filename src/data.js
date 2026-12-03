@@ -279,13 +279,17 @@ export function stationStatus(stationName, eneRaw, equipmentsRaw) {
     };
   });
 
-  // Sort: ADA elevators first, then non-ADA elevators, then escalators; within group by equipmentno
+  // Sort: OUT, then PLANNED, then in service; within that ADA elevators, non-ADA elevators, escalators; then equipmentno
   equipments.sort((a, b) => {
     const typeRank = (e) => {
       if (e.equipmenttype === 'EL' && e.ada) return 0;
       if (e.equipmenttype === 'EL') return 1;
       return 2; // ES
     };
+    // What the rider needs first: lifts out now, then planned closures, then the rest.
+    const statusRank = (e) => ({ OUT: 0, PLANNED: 1 }[e.status] ?? 2);
+    const sr = statusRank(a) - statusRank(b);
+    if (sr !== 0) return sr;
     const tr = typeRank(a) - typeRank(b);
     if (tr !== 0) return tr;
     return a.equipmentno.localeCompare(b.equipmentno);

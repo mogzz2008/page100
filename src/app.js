@@ -127,6 +127,7 @@ async function submitStation() {
   if (!matches.length) {
     state.error = `NO MATCH FOR "${q.toUpperCase()}"`;
     state.pages = [stationCheckPage(state.query, state.error, state.lastStation)];
+    updateTranscript(); // a screen reader hears "NO MATCH" too
     frame();
     return;
   }
@@ -134,6 +135,7 @@ async function submitStation() {
     state.didYouMean = matches;
     state.pages = [didYouMeanPage(matches)];
     state.input = 'pick';
+    updateTranscript(); // and the numbered DID YOU MEAN list
     frame();
     return;
   }
@@ -304,7 +306,7 @@ function toast(msg) {
 // Clocks: header second hand, flash at the SAA5050's ~1 Hz duty cycle, subpage carousel every 9 s.
 setInterval(() => { state.flashOn = !state.flashOn; frame(); }, 500);
 setInterval(() => {
-  if (!state.hold && !state.editor && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; frame(); }
+  if (!state.hold && !state.editor && state.pages.length > 1) { state.sub = (state.sub + 1) % state.pages.length; updateTranscript(); frame(); }
 }, 9000);
 
 // Page 801: smooth right-to-left pixel crawl of boxed titles (~2.5 cells/s).

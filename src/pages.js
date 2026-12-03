@@ -708,6 +708,14 @@ export function tickerPage(stories, live) {
 
 // ─── Session A/B: page 330 builders ─────────────────────────────────────────
 
+/** Word-boundary cut: never ends mid-word; adds "..." when text was dropped. */
+function clip(text, width) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= width) return t;
+  const lines = wrap(t, width - 3);
+  return `${lines[0]}...`;
+}
+
 const STATION_CHECK_FASTEXT = [['ELEVATORS', 310], ['DETOURS', 320], ['SUBWAY', 300], ['INDEX', 100]];
 
 /**
@@ -718,7 +726,7 @@ export function stationCheckPage(query = '', error = '', lastStation = '') {
   const b = new PageBuilder();
   masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE);
   b.put(4, 0, C.ALPHA_WHITE, 'TYPE YOUR STATION + ENTER');
-  b.put(5, 0, C.ALPHA_CYAN, 'e.g. "Jackson Hts", "Herald Sq", "W 4 St"');
+  b.put(5, 0, C.ALPHA_CYAN, 'e.g. JACKSON HTS, HERALD SQ, W 4 ST');
   b.put(7, 0, C.ALPHA_YELLOW, C.NEW_BG, C.ALPHA_BLUE, fit(`> ${query}\u25a0`, 36));
   if (error) b.put(9, 0, C.ALPHA_RED, fit(error, 38));
   if (lastStation) b.put(11, 0, C.ALPHA_GREEN, fit(`LAST CHECKED: ${lastStation.toUpperCase()}`, 38));
@@ -780,8 +788,9 @@ export function stationResultPages(result, live) {
   if (equipments.length === 0) {
     // No lifts listed
     const b = new PageBuilder();
-    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, fit(stationName.toUpperCase(), 14, 'right').slice(0, 14));
-    b.band(4, verdictColor, C.ALPHA_WHITE, fit(verdict, 38));
+    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, '1/1');
+    b.put(3, 0, C.ALPHA_YELLOW, clip(stationName.toUpperCase(), 38));
+    b.band(4, verdictColor, C.ALPHA_WHITE, fit(verdict, 36));
     b.put(6, 0, C.ALPHA_WHITE, 'NO ELEVATOR DATA FOR THIS STATION.');
     footer(b, live);
     fastext(b, makeLinks());
@@ -796,48 +805,38 @@ export function stationResultPages(result, live) {
   for (let si = 0; si < totalSubpages; si++) {
     const slice = equipments.slice(si * ITEMS_PER_PAGE, si * ITEMS_PER_PAGE + ITEMS_PER_PAGE);
     const b = new PageBuilder();
-    const nameRight = fit(stationName.toUpperCase().slice(0, 14), 14, 'right');
-    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, nameRight);
-    b.band(4, verdictColor, C.ALPHA_WHITE, fit(verdict, 38));
-
-    if (si > 0) {
-      b.put(5, 0, C.ALPHA_WHITE, '...CONTINUED');
-    }
+    // Counter in the masthead like every other carousel; the full station name gets its own row.
+    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, `${si + 1}/${totalSubpages}`);
+    b.put(3, 0, C.ALPHA_YELLOW, clip(stationName.toUpperCase(), 38));
+    b.band(4, verdictColor, C.ALPHA_WHITE, fit(si > 0 ? `${verdict}  ...CONTINUED` : verdict, 36));
 
     let y = 6;
     for (const eq of slice) {
-      // Heading: LIFT/ESC prefix + shortdesc (24 chars) + ADA badge (4 chars)
       const prefix = eq.equipmenttype === 'EL' ? 'LIFT' : 'ESC ';
-      const adaBadge = eq.ada ? ' ADA' : '    ';
-      b.put(y, 0, eq.status === 'OUT' ? C.ALPHA_RED : C.ALPHA_GREEN,
-        prefix, C.ALPHA_WHITE, ' ', fit(eq.shortdescription.toUpperCase(), 24),
-        eq.ada ? C.ALPHA_YELLOW : C.ALPHA_WHITE, adaBadge);
+      const statusCol = eq.status === 'OUT' ? C.ALPHA_RED : eq.status === 'PLANNED' ? C.ALPHA_MAGENTA : C.ALPHA_GREEN;
+      b.put(y, 0, statusCol, prefix, C.ALPHA_WHITE, clip(eq.shortdescription.toUpperCase(), 28),
+        ...(eq.ada ? [C.ALPHA_YELLOW, 'ADA'] : []));
       y++;
-
-      // Serving line
-      b.put(y, 0, C.ALPHA_WHITE, fit(eq.serving.slice(0, 38), 38));
+      b.put(y, 0, C.ALPHA_WHITE, clip(eq.serving, 38));
       y++;
-
-      // Status line
       if (eq.status === 'OK') {
         b.put(y, 0, C.ALPHA_GREEN, 'IN SERVICE');
       } else if (eq.status === 'OUT') {
         const ert = eq.outage?.estimatedreturntoservice || '';
         const reason = eq.outage?.reason || '';
-        b.put(y, 0, C.ALPHA_RED, fit(`OUT: ${reason}. BACK ${shortDate(ert)}`, 38));
+        b.put(y, 0, C.ALPHA_RED, clip(`OUT: ${reason}. BACK ${shortDate(ert)}`, 38));
       } else if (eq.status === 'PLANNED') {
         const start = eq.outage?.outagedate || '';
-        b.put(y, 0, C.ALPHA_MAGENTA, fit(`PLANNED ${shortDate(start)}`, 38));
+        const back = eq.outage?.estimatedreturntoservice || '';
+        b.put(y, 0, C.ALPHA_MAGENTA, clip(`CLOSED ${shortDate(start)}${back ? `-${shortDate(back)}` : ''}`, 38));
       }
       y++;
-
-      // Blank separator (skip if at or past row 20)
       if (y <= 20) y++;
     }
 
-    // Alt-route on row 22 (first subpage only)
+    // Row 22: when a lift is out, point at the MTA's own detour instead of a truncated sentence.
     if (si === 0 && altRouteText) {
-      b.put(22, 0, C.ALPHA_CYAN, fit(altRouteText, 38));
+      b.put(22, 0, C.ALPHA_CYAN, hasDtour ? 'RED KEY: MTA STEP-FREE DETOUR (P320)' : clip(altRouteText, 38));
     }
 
     footer(b, live);

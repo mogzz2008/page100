@@ -594,3 +594,27 @@ test('index page contains row for page 330', () => {
   const body = p.map((_, y) => text(p, y)).join('\n');
   assert.ok(body.includes('330'), 'index must list page 330');
 });
+
+// ─── Phase 4 review fixes (by hand) ─────────────────────────────────────────
+test('stationStatus: lifts out now come first, then planned closures, then in service', () => {
+  const r = stationStatus('34 St-Penn Station', sc330ene, sc330eq);
+  const rank = { OUT: 0, PLANNED: 1, OK: 2 };
+  const ranks = r.equipments.map((e) => rank[e.status] ?? 2);
+  assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
+  assert.equal(r.equipments[0].status, 'OUT');
+});
+
+test('stationResultPages: full station name on row 3, counter in masthead, no line ends mid-word', () => {
+  const r = stationStatus('34 St-Penn Station', sc330ene, sc330eq);
+  const pages = P.stationResultPages(r, false);
+  pages.forEach((p, i) => {
+    assert.ok(text(p, 3).includes('34 ST-PENN STATION'), 'station name on row 3');
+    assert.ok(text(p, 1).includes(`${i + 1}/${pages.length}`), 'subpage counter on row 1');
+    for (let y = 6; y <= 22; y++) {
+      const t = text(p, y).trimEnd();
+      // A cut line ends in "..." after a whole word, never with half a word and no marker.
+      if (t.endsWith('...')) assert.match(t, /[^\s.]\.\.\.$/);
+    }
+  });
+  assert.match(text(pages[0], 22), /RED KEY: MTA STEP-FREE DETOUR/);
+});
