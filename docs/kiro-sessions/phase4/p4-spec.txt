@@ -1,0 +1,173 @@
+started 2026-12-03T16:43:02-05:00  finished 2026-12-03T16:47:15-05:00
+
+$ kiro-cli chat --agent teletext-editor --no-interactive  # phase4 · p4-spec
+
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+[sandbox] Sandbox is off; network policy is not enforced by the local sandbox.
+I'll start by reading all the relevant files in parallel before designing anything.
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Failed: Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+There's already a tasks.md. Let me read the phase 3 design and tasks as reference, and read the other source files:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now let me load the fetch tool and read the live ENE feeds:
+[tool] Tool Load
+[tool] status: Completed
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+I can see that the ENE feed currently shows only upcoming outages (all have `isupcomingoutage: "Y"`). Let me get more of the ENE feed and the equipments feed for the equipment IDs I've seen:
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+I notice all ENE feed entries so far have `isupcomingoutage: "Y"`. Let me get more of the feed to find current outages (`isupcomingoutage: "N"`), and also get more of the equipments feed:
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+The ENE feed appears to be entirely upcoming outages right now — the nightly maintenance window outages are all in the future. Let me check further to find any `isupcomingoutage: "N"` entries, and also get more of the equipments feed:
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+I can now see that the ENE feed contains ALL entries (both current and upcoming) but right now all are upcoming. The feed has the same schema as confirmed in phase 3. Let me check the end of the feed to see if there are any `isupcomingoutage: "N"` entries, and check what fields the equipments feed for the stationSearch use case would need:
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+I now see the ENE feed entries keep going back further in time, all with `isupcomingoutage: "Y"`. This is a known state: when no lifts are currently down, all entries in the ENE feed are future planned outages. Let me check a bit further to look for `isupcomingoutage: "N"`:
+[tool] @fetch/fetch
+[tool] status: InProgress
+[tool] status: Completed
+I have a thorough understanding of the feed. The ENE feed currently has no `isupcomingoutage: "N"` entries — all lifts are running right now. The feed confirmed the same schema as phase 3 documented. I have everything I need. Now let me also check the existing phase 4 tasks.md to understand what was already written:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Failed: Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Failed: Read File
+Good, neither exists yet. Let me also check the existing tests and what pages are in the index:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now let me look at the existing hooks and agents to understand the format:
+[tool] Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] status: InProgress
+[tool] status: Completed
+Now I have everything I need. I have confirmed:
+1. ENE feed schema matches phase 3 exactly
+2. The equipments feed has `station`, `equipmentno`, `ADA`, `isactive`, `shortdescription`, `alternativeroute`, `nextadanorth`, `nextadasouth` as the key fields for the 330 adapter
+3. The existing architecture, page builders, app.js input handling, hooks and agent formats
+
+Now let me write the design and tasks documents:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+Let me verify both files were created correctly and are readable:
+[tool] Run Command
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Both files are written. Here is a summary of what each document contains and the key decisions made.
+
+---
+
+## design.md — key decisions
+
+**Live feed findings.** After paging through all three ENE feeds live, I confirmed the phase 3 field inventory is correct and complete. On the day of inspection every record in `nyct_ene.json` had `isupcomingoutage: "Y"` (all lifts running); the design handles this as a valid live state and the fixture manufactures a past-dated `isupcomingoutage: "N"` entry to test the OUT branch.
+
+**Station name normaliser (§3).** A two-stage approach: exact token-subset match first (handles abbreviations like "St"→"street", "Sq"→"square"), then substring fallback for truncated names like "jackson hts". Tie-breaking by fewest extra tokens. Both functions live in `src/stations.js` alongside `STATION_NAMES` and are pure.
+
+**`stationStatus` adapter (§4).** Reuses the two feeds already loaded for pages 310/320 via a new `stationCheck` loader in `makeFeeds`. The adapter computes a verdict and a `detourSubpageIndex` so the red Fastext key can deep-link directly to the right 320 subpage.
+
+**Page 330 layout (§5).** Mirrors `cityPromptPage` for the prompt; a DID YOU MEAN list page for multiple matches; result pages use a verdict band on row 4 and 4-row equipment slots (3 items per subpage before continuation). Alt-route text is shown as one cyan line on row 22; the full advice is one red-key press away on page 320.
+
+**Fastext deep-link (§6, §8.5).** Links carry an optional third element `subpageHint`; `goTo()` respects it to open 320 at the right subpage. No change to the `fastext()` builder signature — the extended tuple is stored in `page.links` and read by the click handler.
+
+**Transcript function (§9).** Pure module `src/transcript.js`. Calls `decodePage()` (already does DH suppression and control logic), then walks rows 1–23 skipping hidden, mosaic, and concealed cells. Called from `app.js` on navigation events only — never from `frame()` — so flash and the clock do not flood the screen reader.
+
+**`updateTranscript()` (§10).** Writes to the `#transcript` live region and updates `canvas.aria-label`. Called after navigation, subpage changes, and reveal toggles; explicitly excluded from the 500 ms flash interval.
+
+---
+
+## tasks.md — structure
+
+Five sessions (A–E + F):
+
+- **Session A** — Pure functions and fixtures: matcher, adapter, transcript, property test, fixture file. All test-first.
+- **Session B** — Page builders: prompt page, DID YOU MEAN, result pages, index row, feed loader.
+- **Session C** — Routing and wiring: magazine.js case, app.js input mode and subpage hint, HTML live region, updateTranscript.
+- **Session D** — Tests and E2E: full test run, 330 search E2E, transcript region E2E.
+- **Session E** — Kiro tooling: accessibility.md steering doc, a11y-on-save hook, a11y-reviewer agent.
+- **Task F1** — Final validation: full test suite + e2e + cleanup.
+
+Each task has acceptance criteria and the specific test that proves it. The feed field appendix lists exactly which fields from each of the three ENE endpoints are used by the new code, with the purpose of each.
+
