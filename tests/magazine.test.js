@@ -104,3 +104,32 @@ test('page 888 contains concealed cells hinting at the ghost page', async () => 
   const visible = allCells.filter((c) => !c.conceal).map((c) => String.fromCharCode(c.char)).join('');
   assert.ok(!visible.includes('666'), '666 must not appear in non-concealed text on 888');
 });
+
+// ---- Task B5: stationCheck feed loader ----
+
+test('stationCheck feed resolves offline with ene and eq arrays', async () => {
+  const r = await offline.stationCheck();
+  assert.equal(r.live, false, 'offline → recorded feed');
+  assert.ok(Array.isArray(r.data.ene), 'data.ene is array');
+  assert.ok(Array.isArray(r.data.eq), 'data.eq is array');
+  assert.ok(r.data.eq.length > 0, 'data.eq has records');
+});
+
+// ---- Task C1: routing for page 330 ----
+
+test('resolvePage(330) returns station prompt page', async () => {
+  const r = await resolvePage(330, offline);
+  assert.equal(r.input, 'station', 'input mode is station');
+  assert.equal(r.pages.length, 1, 'one page (prompt)');
+  assert.equal(r.pages[0].length, 25, '25 rows');
+  assert.ok(r.pages[0].every((row) => row.length === 40), 'each row 40 cells');
+  assert.equal(r.live, true, '330 starts in prompt mode (not feed-dependent)');
+});
+
+test('routing resolves page 330 in the advertised-pages list', async () => {
+  for (const n of [100, 101, 102, 110, 300, 301, 309, 310, 311, 312, 320, 321, 330, 400, 401, 500, 600, 700, 801, 888]) {
+    const r = await resolvePage(n, offline, { now: new Date('2026-11-27T12:00:00') });
+    assert.ok(r.pages.length >= 1, `page ${n} has pages`);
+    assert.ok(!r.missing, `page ${n} should exist`);
+  }
+});

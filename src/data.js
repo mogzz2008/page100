@@ -220,6 +220,89 @@ export function onThisDay(raw) {
   return (raw?.selected || []).map((e) => ({ year: e.year, text: e.text })).sort((a, b) => a.year - b.year);
 }
 
+/**
+ * Per-station step-free status. Joins the equipment directory with the ENE outage feed
+ * to determine the operational state of every lift and escalator at a station.
+ *
+ * Returns { stationName, equipments[], verdict, detourSubpageIndex }
+ *   verdict: 'NO LIFTS LISTED' | 'LIFT OUT' | 'STEP-FREE NOW'
+ *   detourSubpageIndex: 0-based index into detourPages() for this station, or -1
+ */
+export function stationStatus(stationName, eneRaw, equipmentsRaw) {
+  // Collect active equipment records for this station
+  const eq = (equipmentsRaw || []).filter(
+    (r) => r.station === stationName && r.isactive === 'Y',
+  );
+
+  if (eq.length === 0) {
+    return { stationName, equipments: [], verdict: 'NO LIFTS LISTED', detourSubpageIndex: -1 };
+  }
+
+  // Build outage index keyed by equipment number
+  const outageMap = new Map();
+  for (const o of (eneRaw || [])) {
+    if (!outageMap.has(o.equipment)) outageMap.set(o.equipment, []);
+    outageMap.get(o.equipment).push(o);
+  }
+
+  // Determine status per equipment record
+  const equipments = eq.map((r) => {
+    const outages = outageMap.get(r.equipmentno) || [];
+    const current = outages.find((o) => o.isupcomingoutage === 'N');
+    const planned = outages
+      .filter((o) => o.isupcomingoutage === 'Y')
+      .sort((a, b) => new Date(a.outagedate) - new Date(b.outagedate));
+
+    let status, outage;
+    if (current) {
+      status = 'OUT';
+      outage = current;
+    } else if (planned.length > 0) {
+      status = 'PLANNED';
+      outage = planned[0];
+    } else {
+      status = 'OK';
+      outage = null;
+    }
+
+    return {
+      equipmentno:      r.equipmentno,
+      equipmenttype:    r.equipmenttype,
+      ada:              r.ADA === 'Y',
+      serving:          r.serving,
+      shortdescription: r.shortdescription,
+      status,
+      outage,
+      alternativeroute: r.alternativeroute || '',
+      nextadanorth:     r.nextadanorth || '',
+      nextadasouth:     r.nextadasouth || '',
+    };
+  });
+
+  // Sort: ADA elevators first, then non-ADA elevators, then escalators; within group by equipmentno
+  equipments.sort((a, b) => {
+    const typeRank = (e) => {
+      if (e.equipmenttype === 'EL' && e.ada) return 0;
+      if (e.equipmenttype === 'EL') return 1;
+      return 2; // ES
+    };
+    const tr = typeRank(a) - typeRank(b);
+    if (tr !== 0) return tr;
+    return a.equipmentno.localeCompare(b.equipmentno);
+  });
+
+  // Verdict: any ADA elevator currently OUT → LIFT OUT
+  const adaElevators = equipments.filter((e) => e.equipmenttype === 'EL' && e.ada);
+  const verdict = adaElevators.some((e) => e.status === 'OUT') ? 'LIFT OUT' : 'STEP-FREE NOW';
+
+  // detourSubpageIndex: find this station's first detour in the elevatorDetours() result
+  const detours = elevatorDetours(eneRaw || [], equipmentsRaw || []);
+  const idx = detours.findIndex((d) => d.station === stationName);
+  const detourSubpageIndex = idx; // already 0-based; -1 when not found
+
+  return { stationName, equipments, verdict, detourSubpageIndex };
+}
+
 async function getJSON(url, fetchImpl, timeoutMs) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
@@ -277,5 +360,12 @@ export function makeFeeds({ fetchImpl = globalThis.fetch?.bind(globalThis), fixt
       return { ene, eq };
     }, 'detours.json', ({ ene, eq }) => elevatorDetours(ene, eq)),
     upcoming: () => load('upcoming', () => getJSON(SOURCES.elevatorUpcoming, fetchImpl, timeoutMs), 'upcoming.json', upcomingOutages),
+    stationCheck: () => load('stationCheck', async () => {
+      const [ene, eq] = await Promise.all([
+        getJSON(SOURCES.elevators, fetchImpl, timeoutMs),
+        getJSON(SOURCES.elevatorEquipments, fetchImpl, timeoutMs),
+      ]);
+      return { ene, eq };
+    }, 'station-check.json', ({ ene, eq }) => ({ ene, eq })),
   };
 }

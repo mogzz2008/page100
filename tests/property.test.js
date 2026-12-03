@@ -1,10 +1,11 @@
-// Property-based tests covering Req 1.1-1.4 (phase 2).
+// Property-based tests covering Req 1.1-1.4 (phase 2) and Req 3.2 (phase 4).
 // Uses fast-check; every property is checked over many random inputs via fc.assert.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { encodePage, decodePageHash } from '../src/hash.js';
 import { decodeRow, textToCodes, sixelCode, sixelBits, wrap, COLS, ROWS } from '../src/teletext.js';
+import { pageTranscript } from '../src/transcript.js';
 
 // Generator that matches the design spec: a 25x40 page of 7-bit codes (0-127).
 const anyPage = fc.array(
@@ -118,5 +119,40 @@ test('Req 5.2: wrap never exceeds column budget and never loses a word', () => {
       );
     }),
     { numRuns: 1000 },
+  );
+});
+
+// Req 3.2 (phase 4) — FOR ANY 25x40 page buffer, pageTranscript never contains
+// a control code (0x00-0x1F in row content) and has at most 23 lines.
+test('Req 3.2: pageTranscript has no control codes and at most 23 lines for any page', () => {
+  const anyPage25x40 = fc.array(
+    fc.array(fc.integer({ min: 0, max: 0x7f }), { minLength: 40, maxLength: 40 }),
+    { minLength: 25, maxLength: 25 },
+  );
+
+  fc.assert(
+    fc.property(anyPage25x40, (page) => {
+      const t = pageTranscript(page);
+
+      // At most 23 lines (rows 1-23, some may be suppressed or empty)
+      const lines = t.length === 0 ? [] : t.split('\n');
+      assert.ok(
+        lines.length <= 23,
+        `expected <=23 lines, got ${lines.length}`,
+      );
+
+      // Each row's content characters must be >= 0x20
+      // (\n is the structural row separator, not content)
+      for (const row of lines) {
+        for (const ch of row) {
+          const cp = ch.codePointAt(0);
+          assert.ok(
+            cp >= 0x20,
+            `control code 0x${cp.toString(16)} in transcript row: ${JSON.stringify(row)}`,
+          );
+        }
+      }
+    }),
+    { numRuns: 500 },
   );
 });

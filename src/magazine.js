@@ -69,6 +69,17 @@ export async function resolvePage(n, feeds, { now = new Date(), place } = {}) {
   if (n === 310) { const r = await feeds.elevators(); return { pages: P.elevatorPages(r.data, r.live), live: r.live }; }
   if (n === 320) { const r = await feeds.detours(); return { pages: P.detourPages(r.data, r.live), live: r.live }; }
   if (n === 321) { const r = await feeds.upcoming(); return { pages: P.upcomingPages(r.data, r.live), live: r.live }; }
+  if (n === 330) {
+    const lastStation = typeof localStorage !== 'undefined'
+      ? localStorage.getItem('p100_last_station') || ''
+      : '';
+    return {
+      pages: [P.stationCheckPage('', '', lastStation)],
+      live: true,
+      input: 'station',
+      lastStation,
+    };
+  }
   if (P.lineIndexForPage(n) >= 0) {
     const r = await feeds.subway();
     const entry = r.data[P.lineIndexForPage(n)];

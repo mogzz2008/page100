@@ -47,18 +47,20 @@ export function indexPage() {
   for (let i = 0; i < 3; i++) b.band(1 + i, C.ALPHA_BLUE, mos(C.ALPHA_YELLOW), logo[i] || []);
   b.band(4, C.ALPHA_RED, C.ALPHA_WHITE, ' TELETEXT, RESURRECTED. LIVE ON AIR.');
   const rows = [
-    [101, 'NEWS', 'Top stories, live', C.ALPHA_WHITE],
-    [300, 'SUBWAY', 'NYC line status', C.ALPHA_CYAN],
-    [310, 'ELEVATORS', 'Step-free outages', C.ALPHA_CYAN],
-    [400, 'WEATHER', 'Now + 5 days', C.ALPHA_YELLOW],
-    [500, 'ON THIS DAY', 'History bulletins', C.ALPHA_GREEN],
-    [600, 'MOSAIC GALLERY', 'Art in sixels', C.ALPHA_MAGENTA],
-    [700, 'PAGE EDITOR', 'Paint your page', C.ALPHA_MAGENTA],
-    [888, 'ABOUT', 'How it works', C.ALPHA_WHITE],
-    [801, 'SUBTITLES', 'HN headline ticker', C.ALPHA_RED],
+    [101, 'NEWS',           'Top stories, live',     C.ALPHA_WHITE],
+    [300, 'SUBWAY',         'NYC line status',        C.ALPHA_CYAN],
+    [310, 'ELEVATORS',      'Step-free outages',      C.ALPHA_CYAN],
+    [330, 'STATION CHECK',  'Is my stop step-free?',  C.ALPHA_CYAN],
+    [400, 'WEATHER',        'Now + 5 days',           C.ALPHA_YELLOW],
+    [500, 'ON THIS DAY',    'History bulletins',      C.ALPHA_GREEN],
+    [600, 'MOSAIC GALLERY', 'Art in sixels',          C.ALPHA_MAGENTA],
+    [700, 'PAGE EDITOR',    'Paint your page',        C.ALPHA_MAGENTA],
+    [888, 'ABOUT',          'How it works',           C.ALPHA_WHITE],
+    [801, 'SUBTITLES',      'HN headline ticker',     C.ALPHA_RED],
   ];
+  // 10 items × stride 1 = rows 6–15; leave rows 16-22 for the prompt hint.
   rows.forEach(([n, name, desc, col], i) => {
-    const y = 6 + i * 2;
+    const y = 6 + i;
     b.put(y, 0, col, fit(name, 16), C.ALPHA_WHITE, fit(desc, 18), C.ALPHA_YELLOW, String(n));
   });
   b.put(23, 0, C.ALPHA_CYAN, 'Type a page number or R G Y C keys.');
@@ -702,6 +704,150 @@ export function tickerPage(stories, live) {
   footer(b, live, 'Hacker News');
   fastext(b, [['NEWS', 101], ['INDEX', 100], ['WEATHER', 400], ['SUBWAY', 300]]);
   return b.build();
+}
+
+// ─── Session A/B: page 330 builders ─────────────────────────────────────────
+
+const STATION_CHECK_FASTEXT = [['ELEVATORS', 310], ['DETOURS', 320], ['SUBWAY', 300], ['INDEX', 100]];
+
+/**
+ * Page 330 prompt: type your station + Enter.
+ * Mirrors cityPromptPage() design.
+ */
+export function stationCheckPage(query = '', error = '', lastStation = '') {
+  const b = new PageBuilder();
+  masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE);
+  b.put(4, 0, C.ALPHA_WHITE, 'TYPE YOUR STATION + ENTER');
+  b.put(5, 0, C.ALPHA_CYAN, 'e.g. "Jackson Hts", "Herald Sq", "W 4 St"');
+  b.put(7, 0, C.ALPHA_YELLOW, C.NEW_BG, C.ALPHA_BLUE, fit(`> ${query}\u25a0`, 36));
+  if (error) b.put(9, 0, C.ALPHA_RED, fit(error, 38));
+  if (lastStation) b.put(11, 0, C.ALPHA_GREEN, fit(`LAST CHECKED: ${lastStation.toUpperCase()}`, 38));
+  fastext(b, STATION_CHECK_FASTEXT);
+  return b.build();
+}
+
+/**
+ * Page 330 disambiguation: multiple station matches.
+ * Shows up to 8 candidates as a numbered list.
+ */
+export function didYouMeanPage(candidates = []) {
+  const b = new PageBuilder();
+  masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE);
+  b.put(4, 0, C.ALPHA_YELLOW, 'DID YOU MEAN:');
+  const list = candidates.slice(0, 8);
+  list.forEach((name, i) => {
+    b.put(5 + i, 0, C.ALPHA_WHITE, fit(`${i + 1}. ${name.toUpperCase()}`, 38));
+  });
+  b.put(14, 0, C.ALPHA_CYAN, 'PRESS 1-8 TO SELECT');
+  fastext(b, STATION_CHECK_FASTEXT);
+  return b.build();
+}
+
+/**
+ * Page 330 result: one or more subpages for a single station.
+ * result = { stationName, equipments[], verdict, detourSubpageIndex }
+ */
+export function stationResultPages(result, live) {
+  const { stationName, equipments, verdict, detourSubpageIndex } = result;
+  const pages = [];
+
+  // Fastext: when LIFT OUT and detour exists, red = 320 with subpage hint; else red = 310.
+  const liftOut = verdict === 'LIFT OUT';
+  const hasDtour = liftOut && detourSubpageIndex >= 0;
+  function makeLinks() {
+    if (hasDtour) {
+      return [['DETOUR', 320, detourSubpageIndex], ['PLANNED', 321], ['ELEVATORS', 310], ['INDEX', 100]];
+    }
+    return [['ELEVATORS', 310], ['PLANNED', 321], ['SUBWAY', 300], ['INDEX', 100]];
+  }
+
+  // Verdict band color
+  const verdictColor = verdict === 'LIFT OUT' ? C.ALPHA_RED
+    : verdict === 'STEP-FREE NOW' ? C.ALPHA_GREEN
+    : C.ALPHA_CYAN;
+
+  // Alt-route text from first OUT elevator
+  const firstOut = equipments.find((e) => e.status === 'OUT' && e.equipmenttype === 'EL' && e.ada);
+  const altRouteText = firstOut?.alternativeroute ? firstOut.alternativeroute.split('\n')[0].slice(0, 38) : '';
+
+  // Each equipment uses 4 rows: heading (row n), serving (row n+1), status (row n+2), blank (row n+3)
+  // Rows 6-20 = 15 rows → 3 items per subpage (12 rows) with rows 18-20 spare; 4th short item may fit
+  // We pack items 4 per subpage (rows 6-9, 10-13, 14-17, 18-21 = 16 rows — only 15 available after row 20)
+  // Use 3 slots (rows 6-17) + possibly 1 more (rows 18-20, 3 rows = no blank) = up to 4 per subpage.
+  // Keep it simple: 3 per subpage to guarantee 4 rows each.
+  const ITEMS_PER_PAGE = 3;
+
+  if (equipments.length === 0) {
+    // No lifts listed
+    const b = new PageBuilder();
+    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, fit(stationName.toUpperCase(), 14, 'right').slice(0, 14));
+    b.band(4, verdictColor, C.ALPHA_WHITE, fit(verdict, 38));
+    b.put(6, 0, C.ALPHA_WHITE, 'NO ELEVATOR DATA FOR THIS STATION.');
+    footer(b, live);
+    fastext(b, makeLinks());
+    const p = b.build();
+    p.links = makeLinks();
+    pages.push(p);
+    return pages;
+  }
+
+  const totalSubpages = Math.ceil(equipments.length / ITEMS_PER_PAGE);
+
+  for (let si = 0; si < totalSubpages; si++) {
+    const slice = equipments.slice(si * ITEMS_PER_PAGE, si * ITEMS_PER_PAGE + ITEMS_PER_PAGE);
+    const b = new PageBuilder();
+    const nameRight = fit(stationName.toUpperCase().slice(0, 14), 14, 'right');
+    masthead(b, 'STATION CHECK', C.ALPHA_CYAN, C.ALPHA_BLUE, nameRight);
+    b.band(4, verdictColor, C.ALPHA_WHITE, fit(verdict, 38));
+
+    if (si > 0) {
+      b.put(5, 0, C.ALPHA_WHITE, '...CONTINUED');
+    }
+
+    let y = 6;
+    for (const eq of slice) {
+      // Heading: LIFT/ESC prefix + shortdesc (24 chars) + ADA badge (4 chars)
+      const prefix = eq.equipmenttype === 'EL' ? 'LIFT' : 'ESC ';
+      const adaBadge = eq.ada ? ' ADA' : '    ';
+      b.put(y, 0, eq.status === 'OUT' ? C.ALPHA_RED : C.ALPHA_GREEN,
+        prefix, C.ALPHA_WHITE, ' ', fit(eq.shortdescription.toUpperCase(), 24),
+        eq.ada ? C.ALPHA_YELLOW : C.ALPHA_WHITE, adaBadge);
+      y++;
+
+      // Serving line
+      b.put(y, 0, C.ALPHA_WHITE, fit(eq.serving.slice(0, 38), 38));
+      y++;
+
+      // Status line
+      if (eq.status === 'OK') {
+        b.put(y, 0, C.ALPHA_GREEN, 'IN SERVICE');
+      } else if (eq.status === 'OUT') {
+        const ert = eq.outage?.estimatedreturntoservice || '';
+        const reason = eq.outage?.reason || '';
+        b.put(y, 0, C.ALPHA_RED, fit(`OUT: ${reason}. BACK ${shortDate(ert)}`, 38));
+      } else if (eq.status === 'PLANNED') {
+        const start = eq.outage?.outagedate || '';
+        b.put(y, 0, C.ALPHA_MAGENTA, fit(`PLANNED ${shortDate(start)}`, 38));
+      }
+      y++;
+
+      // Blank separator (skip if at or past row 20)
+      if (y <= 20) y++;
+    }
+
+    // Alt-route on row 22 (first subpage only)
+    if (si === 0 && altRouteText) {
+      b.put(22, 0, C.ALPHA_CYAN, fit(altRouteText, 38));
+    }
+
+    footer(b, live);
+    fastext(b, makeLinks());
+    const p = b.build();
+    p.links = makeLinks();
+    pages.push(p);
+  }
+
+  return pages;
 }
 
 export function notFoundPage(n) {

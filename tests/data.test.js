@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES, nextAdaStation } from '../src/data.js';
+import { activeAlerts, lineStatus, classifyAlert, cleanAlertText, elevatorOutages, elevatorDetours, upcomingOutages, weatherSummary, describeWeather, hnStories, onThisDay, makeFeeds, SUBWAY_LINES, nextAdaStation, stationStatus } from '../src/data.js';
+import { normaliseStation, matchStation } from '../src/stations.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../fixtures/${n}`, import.meta.url)));
 
@@ -228,4 +229,71 @@ test('upcomingOutages: a trailing "/" in the feed\'s line list is dropped', () =
   // 14 St-Union Sq in the live planned-outage feed on Nov 28, 2026 had trainno "L/N/Q/R/W/".
   const rec = { ...fx('upcoming.json')[0], station: '14 St-Union Sq', trainno: 'L/N/Q/R/W/' };
   assert.equal(upcomingOutages([rec])[0].lines, 'L/N/Q/R/W');
+});
+
+// ---- Task A1: normaliseStation and matchStation ----
+
+const { eq: stationEq, ene } = JSON.parse(readFileSync(new URL('../fixtures/station-check.json', import.meta.url), 'utf8'));
+
+// Minimal inline equipment set covering the test cases from tasks.md
+const matchEq = [
+  ...stationEq,
+  { station: '34 St-Herald Sq', equipmentno: 'EL200', equipmenttype: 'EL', ADA: 'Y', isactive: 'Y', serving: 'Street', shortdescription: '', alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+  { station: '74 St-Broadway', equipmentno: 'EL201', equipmenttype: 'EL', ADA: 'Y', isactive: 'Y', serving: 'Street', shortdescription: '', alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+];
+
+test('normaliseStation expands abbreviations and strips punctuation', () => {
+  assert.equal(normaliseStation('74 Street Broadway'), '74 street broadway');
+  assert.equal(normaliseStation('Herald Sq'), 'herald square');
+  assert.equal(normaliseStation('W 4 St-Wash Sq'), 'w 4 street wash square');
+  assert.equal(normaliseStation('Jackson Hts-Roosevelt Av'), 'jackson hts roosevelt avenue');
+});
+
+test('matchStation: stage 1 token-subset matching', () => {
+  const matches = matchStation('jackson hts', matchEq);
+  assert.ok(matches.some((m) => m === 'Jackson Hts-Roosevelt Av'), `expected Jackson Hts-Roosevelt Av, got ${JSON.stringify(matches)}`);
+  const herald = matchStation('herald sq', matchEq);
+  assert.ok(herald.some((m) => m.includes('Herald Sq') || m.includes('Herald Square')), `expected Herald Sq match, got ${JSON.stringify(herald)}`);
+  const broadway74 = matchStation('74 street broadway', matchEq);
+  assert.ok(broadway74.some((m) => m.includes('74 St')), `expected 74 St-Broadway, got ${JSON.stringify(broadway74)}`);
+});
+
+test('matchStation: no match returns empty array', () => {
+  assert.deepEqual(matchStation('xyz notastation', matchEq), []);
+  assert.deepEqual(matchStation('', matchEq), []);
+  assert.deepEqual(matchStation('anything', []), []);
+});
+
+// ---- Task A2: stationStatus adapter ----
+
+test('stationStatus: LIFT OUT when ADA elevator has current outage', () => {
+  const result = stationStatus('34 St-Penn Station', ene, stationEq);
+  assert.equal(result.verdict, 'LIFT OUT');
+  assert.ok(result.equipments.length > 0, 'should have equipment records');
+  assert.ok(result.equipments.some((e) => e.status === 'OUT'), 'at least one OUT');
+  assert.equal(result.stationName, '34 St-Penn Station');
+});
+
+test('stationStatus: STEP-FREE NOW when all ADA elevators are in service', () => {
+  const result = stationStatus('1 Av', ene, stationEq);
+  assert.equal(result.verdict, 'STEP-FREE NOW');
+  assert.ok(result.equipments.every((e) => e.status === 'OK'), 'all OK');
+});
+
+test('stationStatus: STEP-FREE NOW when only planned outages (no current ADA out)', () => {
+  const result = stationStatus('Jackson Hts-Roosevelt Av', ene, stationEq);
+  assert.equal(result.verdict, 'STEP-FREE NOW');
+  assert.ok(result.equipments.some((e) => e.status === 'PLANNED'), 'at least one PLANNED');
+});
+
+test('stationStatus: NO LIFTS LISTED for unknown station', () => {
+  const result = stationStatus('nonexistent station', ene, stationEq);
+  assert.equal(result.verdict, 'NO LIFTS LISTED');
+  assert.deepEqual(result.equipments, []);
+});
+
+test('stationStatus: all OK when ENE feed is empty', () => {
+  const result = stationStatus('1 Av', [], stationEq);
+  assert.equal(result.verdict, 'STEP-FREE NOW');
+  assert.ok(result.equipments.every((e) => e.status === 'OK'), 'all OK');
 });

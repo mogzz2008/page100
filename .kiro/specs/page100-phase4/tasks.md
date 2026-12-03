@@ -66,7 +66,7 @@ subsequent code is written.
 
 ## Session A — Pure functions: matcher, adapter, transcript
 
-- [ ] **Task A1 — `normaliseStation` and `matchStation` in `src/stations.js`** *(Req 1.2 / Design §3)*
+- [x] **Task A1 — `normaliseStation` and `matchStation` in `src/stations.js`** *(Req 1.2 / Design §3)*
   Export two new functions from `src/stations.js`:
   - `normaliseStation(s)`: lower-cases; expands St→street, Av→avenue, Blvd→boulevard,
     Pkwy→parkway, Sq→square, Rd→road, Pl→place; strips `-/.,'()`; collapses whitespace.
@@ -87,7 +87,7 @@ subsequent code is written.
     - `matchStation('', eq)` → `[]`
     - `matchStation(query, [])` → `[]`
 
-- [ ] **Task A2 — `stationStatus` adapter in `src/data.js`** *(Req 1.3 / Design §4)*
+- [x] **Task A2 — `stationStatus` adapter in `src/data.js`** *(Req 1.3 / Design §4)*
   Export `stationStatus(stationName, eneRaw, equipmentsRaw)` from `src/data.js`.
   - Collects equipment records for `stationName` where `isactive === "Y"`.
   - Builds outage index from ENE feed keyed by `equipment`.
@@ -110,7 +110,7 @@ subsequent code is written.
     - `stationStatus('nonexistent', ene, eq)` → `{ verdict: 'NO LIFTS LISTED', equipments: [] }`.
     - `stationStatus('1 Av', [], eq)` → all equipment `status === 'OK'`.
 
-- [ ] **Task A3 — `src/transcript.js` module** *(Req 2.1–2.4 / Design §9)*
+- [x] **Task A3 — `src/transcript.js` module** *(Req 2.1–2.4 / Design §9)*
   Create `src/transcript.js` exporting `pageTranscript(page, { reveal = false } = {})`.
   - Calls `decodePage(page)` from `teletext.js`.
   - Skips row 0 (header) and row 24 (Fastext).
@@ -127,7 +127,7 @@ subsequent code is written.
     - Page with mosaic cells: no mosaic glyph character appears.
     - Two calls with same page return identical strings (pure/deterministic).
 
-- [ ] **Task A4 — Property test: transcript invariants** *(Req 3.2 / Design §14.4)*
+- [x] **Task A4 — Property test: transcript invariants** *(Req 3.2 / Design §14.4)*
   In `tests/property.test.js`, add:
   ```
   FOR ANY 25×40 page buffer (fc.array(fc.array(fc.integer({min:0,max:0x7f}), {minLength:40,maxLength:40}), {minLength:25,maxLength:25})):
@@ -137,7 +137,7 @@ subsequent code is written.
   ```
   *Proves:* Req 3.2 — transcript never leaks control codes, never exceeds 24 lines.
 
-- [ ] **Task A5 — `fixtures/station-check.json`** *(Req 5.1, 5.2 / Design §15)*
+- [x] **Task A5 — `fixtures/station-check.json`** *(Req 5.1, 5.2 / Design §15)*
   Create `fixtures/station-check.json` as `{ "ene": [...], "eq": [...] }`.
   All field values are verbatim from the live feed read on 2026-12-03; no dates or values
   are fabricated.
@@ -183,7 +183,7 @@ subsequent code is written.
 
 ## Session B — Page builders: 330 pages
 
-- [ ] **Task B1 — `stationCheckPage(query, error, lastStation)` in `src/pages.js`** *(Req 1.1 / Design §5.1)*
+- [x] **Task B1 — `stationCheckPage(query, error, lastStation)` in `src/pages.js`** *(Req 1.1 / Design §5.1)*
   Export a pure function returning one 25×40 buffer (prompt page).
   - Masthead `STATION CHECK` (cyan/blue, double-height).
   - Row 4: `TYPE YOUR STATION + ENTER` (white).
@@ -198,7 +198,7 @@ subsequent code is written.
     - `stationCheckPage('', '', 'Atlantic Av-Barclays Ctr')` → row 11 contains station name.
     - `stationCheckPage('herald', '', '')` → row 7 prompt contains `'herald'`.
 
-- [ ] **Task B2 — `didYouMeanPage(candidates)` in `src/pages.js`** *(Req 1.2 / Design §5.2)*
+- [x] **Task B2 — `didYouMeanPage(candidates)` in `src/pages.js`** *(Req 1.2 / Design §5.2)*
   Export a pure function. Up to 8 candidates shown as numbered list (rows 5–12).
   - Masthead `STATION CHECK` (cyan/blue).
   - Row 4: `DID YOU MEAN:` (yellow).
@@ -210,7 +210,7 @@ subsequent code is written.
     - `didYouMeanPage([...8 items])` → 8 items on rows 5–12.
     - `didYouMeanPage([])` → valid 40×25, no crash.
 
-- [ ] **Task B3 — `stationResultPages(result, live)` in `src/pages.js`** *(Req 1.3–1.6 / Design §5.3–5.5)*
+- [x] **Task B3 — `stationResultPages(result, live)` in `src/pages.js`** *(Req 1.3–1.6 / Design §5.3–5.5)*
   Export a pure function returning an array of 25×40 buffers (one per subpage).
   - Masthead `STATION CHECK` with station name right-aligned (truncated to 14 chars).
   - Row 4: verdict band (green for STEP-FREE NOW, red for LIFT OUT, cyan for NO LIFTS LISTED).
@@ -233,12 +233,12 @@ subsequent code is written.
     - 4+ equipment entries → ≥2 subpages; second subpage has `...CONTINUED`.
     - All returned buffers are valid 40×25.
 
-- [ ] **Task B4 — Index page addition** *(Req 1.5 / Design §8.4)*
+- [x] **Task B4 — Index page addition** *(Req 1.5 / Design §8.4)*
   In `src/pages.js` `indexPage()`, add a row for page 330 (`STATION CHECK`,
   `Is my stop step-free?`, cyan) after the row for page 310.
   *Test:* `tests/pages.test.js` — `indexPage()` valid 40×25; row containing `'330'` exists.
 
-- [ ] **Task B5 — `makeFeeds.stationCheck` loader** *(Req 1.7 / Design §7)*
+- [x] **Task B5 — `makeFeeds.stationCheck` loader** *(Req 1.7 / Design §7)*
   Add `stationCheck` to the object returned by `makeFeeds` in `src/data.js`.
   - Loads `SOURCES.elevators` and `SOURCES.elevatorEquipments` in parallel.
   - Falls back to `fixtures/station-check.json`.
@@ -251,7 +251,7 @@ subsequent code is written.
 
 ## Session C — Routing, app.js wiring, live region
 
-- [ ] **Task C1 — Routing for page 330** *(Req 1.1 / Design §11)*
+- [x] **Task C1 — Routing for page 330** *(Req 1.1 / Design §11)*
   In `src/magazine.js`, add a case in `resolvePage`:
   ```js
   if (n === 330) {

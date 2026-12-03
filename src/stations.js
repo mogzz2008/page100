@@ -1,6 +1,82 @@
 // MTA station id (MRN) -> station name, for the ENE equipment feed's "nextadanorth"/"nextadasouth",
 // which give the next accessible station as "<station id>, <lines>" (e.g. "387, 4" = 170 St on the 4).
 // Generated from the MTA Subway Stations dataset (data.ny.gov, 39hk-dx4f, "Station ID" and "Stop Name"); 493 stations.
+
+/**
+ * Normalise a station name or search query for fuzzy matching.
+ * Expands common abbreviations, strips punctuation, collapses whitespace.
+ */
+export function normaliseStation(s) {
+  return String(s)
+    .toLowerCase()
+    // expand abbreviations before stripping punctuation
+    .replace(/\bst\.?\b/g, 'street')
+    .replace(/\bav\.?\b/g, 'avenue')
+    .replace(/\bblvd\.?\b/g, 'boulevard')
+    .replace(/\bpkwy\.?\b/g, 'parkway')
+    .replace(/\bsq\.?\b/g, 'square')
+    .replace(/\brd\.?\b/g, 'road')
+    .replace(/\bpl\.?\b/g, 'place')
+    // strip punctuation and extra whitespace
+    .replace(/[-/\\.,'()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Match a user query against active station names from the equipments feed.
+ *
+ * Stage 1: all query tokens must appear in the candidate tokens.
+ * Stage 2 (fallback): candidate contains the query as a substring.
+ *
+ * Returns unique station names sorted by closeness (fewest extra tokens first).
+ */
+export function matchStation(query, equipmentsRaw) {
+  if (!query || !equipmentsRaw || !equipmentsRaw.length) return [];
+
+  // Build unique active station names
+  const stationSet = new Set();
+  for (const r of equipmentsRaw) {
+    if (r.isactive === 'Y' && r.station) stationSet.add(r.station);
+  }
+  const stations = [...stationSet];
+
+  const normQuery = normaliseStation(query);
+  if (!normQuery) return [];
+  const queryTokens = normQuery.split(' ').filter(Boolean);
+
+  // Stage 1: all query tokens appear in candidate tokens
+  const stage1 = [];
+  for (const name of stations) {
+    const normName = normaliseStation(name);
+    const nameTokens = normName.split(' ').filter(Boolean);
+    const nameSet = new Set(nameTokens);
+    if (queryTokens.every((t) => nameSet.has(t))) {
+      const extra = nameTokens.length - queryTokens.length;
+      stage1.push({ name, extra });
+    }
+  }
+
+  if (stage1.length > 0) {
+    stage1.sort((a, b) => a.extra - b.extra);
+    return stage1.map((e) => e.name);
+  }
+
+  // Stage 2: candidate contains the query as a substring
+  const stage2 = [];
+  for (const name of stations) {
+    const normName = normaliseStation(name);
+    if (normName.includes(normQuery)) {
+      const nameTokens = normName.split(' ').filter(Boolean);
+      const extra = nameTokens.length - queryTokens.length;
+      stage2.push({ name, extra });
+    }
+  }
+
+  stage2.sort((a, b) => a.extra - b.extra);
+  return stage2.map((e) => e.name);
+}
+
 export const STATION_NAMES = {
   1: "Astoria-Ditmars Blvd",
   2: "Astoria Blvd",

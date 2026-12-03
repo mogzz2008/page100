@@ -482,3 +482,115 @@ test('detourPages: a long detour says on its first subpage that it continues', (
   assert.equal(short.length, 1);
   assert.equal(text(short[0], 9).trim(), 'DETOUR:');
 });
+
+// ─── Session A/B: page 330 builders ─────────────────────────────────────────
+
+const { eq: sc330eq, ene: sc330ene } = JSON.parse(readFileSync(new URL('../fixtures/station-check.json', import.meta.url)));
+import { stationStatus } from '../src/data.js';
+
+test('stationCheckPage: empty inputs produce valid 40x25 with Fastext', () => {
+  const p = P.stationCheckPage('', '', '');
+  valid(p);
+  assert.ok(Array.isArray(p.links) && p.links.length === 4, '4 fastext links');
+});
+
+test('stationCheckPage: error shown on row 9 when error is non-empty', () => {
+  const p = P.stationCheckPage('', 'NO MATCH FOR "XYZ"', '');
+  valid(p);
+  const row9 = text(p, 9);
+  assert.ok(row9.includes('NO MATCH'), `row 9 should contain error, got: ${JSON.stringify(row9)}`);
+});
+
+test('stationCheckPage: last station shown on row 11 when provided', () => {
+  const p = P.stationCheckPage('', '', 'Atlantic Av-Barclays Ctr');
+  valid(p);
+  const body = p.map((_, y) => text(p, y)).join('\n');
+  assert.ok(body.includes('ATLANTIC'), 'last station should appear');
+});
+
+test('stationCheckPage: query appears in prompt row', () => {
+  const p = P.stationCheckPage('herald', '', '');
+  valid(p);
+  const row7 = text(p, 7);
+  assert.ok(row7.toLowerCase().includes('herald'), `row 7 should contain query, got: ${JSON.stringify(row7)}`);
+});
+
+test('didYouMeanPage: 3 candidates shown as numbered list', () => {
+  const p = P.didYouMeanPage(['34 St-Herald Sq', '34 St-Penn Station', '1 Av']);
+  valid(p);
+  const body = p.map((_, y) => text(p, y)).join('\n');
+  assert.ok(body.includes('1'), 'should show 1.');
+  assert.ok(body.includes('2'), 'should show 2.');
+  assert.ok(body.includes('3'), 'should show 3.');
+  assert.ok(Array.isArray(p.links) && p.links.length === 4, '4 fastext links');
+});
+
+test('didYouMeanPage: 8 candidates on rows 5-12', () => {
+  const names = ['A St', 'B St', 'C St', 'D St', 'E St', 'F St', 'G St', 'H St'];
+  const p = P.didYouMeanPage(names);
+  valid(p);
+  // Rows 5-12 should have entries
+  for (let i = 0; i < 8; i++) {
+    const row = text(p, 5 + i);
+    assert.ok(row.includes(String(i + 1)), `row ${5 + i} should contain ${i + 1}`);
+  }
+});
+
+test('didYouMeanPage: empty list produces valid page without crash', () => {
+  valid(P.didYouMeanPage([]));
+});
+
+test('stationResultPages: LIFT OUT produces red verdict band and 320 Fastext', () => {
+  const result = stationStatus('34 St-Penn Station', sc330ene, sc330eq);
+  const pages = P.stationResultPages(result, false);
+  assert.ok(pages.length >= 1, 'at least one result page');
+  pages.forEach(valid);
+  // links[0] should point to 320 (red Fastext = detour deep-link)
+  assert.equal(pages[0].links[0][1], 320, 'red key → 320 when LIFT OUT');
+  assert.ok(typeof pages[0].links[0][2] === 'number', 'subpageHint is a number');
+});
+
+test('stationResultPages: STEP-FREE NOW produces green verdict, links[0]===310', () => {
+  const result = stationStatus('1 Av', sc330ene, sc330eq);
+  const pages = P.stationResultPages(result, true);
+  assert.ok(pages.length >= 1);
+  pages.forEach(valid);
+  assert.equal(pages[0].links[0][1], 310, 'red key → 310 when step-free');
+});
+
+test('stationResultPages: NO LIFTS state shows NO ELEVATOR DATA', () => {
+  const result = stationStatus('nonexistent station', sc330ene, sc330eq);
+  const pages = P.stationResultPages(result, true);
+  assert.ok(pages.length >= 1);
+  pages.forEach(valid);
+  const body = pages[0].map((_, y) => text(pages[0], y)).join('\n');
+  assert.ok(body.includes('NO ELEVATOR DATA'), 'should say no elevator data');
+});
+
+test('stationResultPages: >3 equipments triggers continuation subpages', () => {
+  // Build a synthetic result with 4 equipments
+  const result = {
+    stationName: 'Big Station',
+    equipments: [
+      { equipmentno: 'EL1', equipmenttype: 'EL', ada: true, serving: 'Street to platform A', shortdescription: 'Platform A', status: 'OK', outage: null, alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+      { equipmentno: 'EL2', equipmenttype: 'EL', ada: true, serving: 'Street to platform B', shortdescription: 'Platform B', status: 'OK', outage: null, alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+      { equipmentno: 'EL3', equipmenttype: 'EL', ada: true, serving: 'Street to platform C', shortdescription: 'Platform C', status: 'OK', outage: null, alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+      { equipmentno: 'EL4', equipmenttype: 'EL', ada: true, serving: 'Street to platform D', shortdescription: 'Platform D', status: 'OK', outage: null, alternativeroute: '', nextadanorth: '', nextadasouth: '' },
+    ],
+    verdict: 'STEP-FREE NOW',
+    detourSubpageIndex: -1,
+  };
+  const pages = P.stationResultPages(result, true);
+  assert.ok(pages.length >= 2, `expected >=2 subpages for 4 equipments, got ${pages.length}`);
+  pages.forEach(valid);
+  // Second subpage should have CONTINUED marker
+  const body2 = pages[1].map((_, y) => text(pages[1], y)).join('\n');
+  assert.ok(body2.includes('CONTINUED'), 'continuation subpage must say CONTINUED');
+});
+
+test('index page contains row for page 330', () => {
+  const p = P.indexPage();
+  valid(p);
+  const body = p.map((_, y) => text(p, y)).join('\n');
+  assert.ok(body.includes('330'), 'index must list page 330');
+});

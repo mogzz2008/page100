@@ -1,0 +1,166 @@
+{
+  "eq": [
+    {
+      "station": "34 St-Penn Station",
+      "equipmentno": "EL226",
+      "equipmenttype": "EL",
+      "serving": "Uptown C/E to mezzanine",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Street to uptown C/E platform",
+      "alternativeroute": "Use the nearby ramp at 33 St or the accessible entrance at 7 Av.",
+      "nextadanorth": "163, A, C, E",
+      "nextadasouth": "164, A, C, E"
+    },
+    {
+      "station": "34 St-Penn Station",
+      "equipmentno": "EL228",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to downtown C/E platform",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Mezzanine to downtown C/E",
+      "alternativeroute": "Use the nearby ramp at 33 St or the accessible entrance at 7 Av.",
+      "nextadanorth": "163, A, C, E",
+      "nextadasouth": "164, A, C, E"
+    },
+    {
+      "station": "1 Av",
+      "equipmentno": "EL292",
+      "equipmenttype": "EL",
+      "serving": "Street to 8 Av-bound platform",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Street to 8 Av-bound platform",
+      "alternativeroute": "",
+      "nextadanorth": "120, L",
+      "nextadasouth": "119, L"
+    },
+    {
+      "station": "1 Av",
+      "equipmentno": "EL293",
+      "equipmenttype": "EL",
+      "serving": "Street to Brooklyn-bound platform",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Street to Brooklyn-bound platform",
+      "alternativeroute": "",
+      "nextadanorth": "120, L",
+      "nextadasouth": "119, L"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipmentno": "EL421",
+      "equipmenttype": "EL",
+      "serving": "Manhattan-bound E/F/M/R to E/F/M/R/7 mezzanines",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Street to E/F/M/R/7 mezzanine",
+      "alternativeroute": "Take the M11 bus to the nearest accessible station.",
+      "nextadanorth": "265, E, F, M, R",
+      "nextadasouth": "264, E, F, M, R"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipmentno": "EL422",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to Queens-bound E/F/M/R",
+      "ADA": "Y",
+      "isactive": "Y",
+      "shortdescription": "Mezzanine to Queens-bound E/F/M/R",
+      "alternativeroute": "Take the M11 bus to the nearest accessible station.",
+      "nextadanorth": "265, E, F, M, R",
+      "nextadasouth": "264, E, F, M, R"
+    }
+  ],
+  "ene": [
+    {
+      "station": "34 St-Penn Station",
+      "equipment": "EL228",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to downtown C/E platform",
+      "ADA": "Y",
+      "outagedate": "12/03/2026 08:24:00 AM",
+      "estimatedreturntoservice": "12/03/2026 11:00:00 PM",
+      "reason": "Under Investigation",
+      "isupcomingoutage": "N"
+    },
+    {
+      "station": "34 St-Penn Station",
+      "equipment": "EL226",
+      "equipmenttype": "EL",
+      "serving": "Uptown C/E to mezzanine",
+      "ADA": "Y",
+      "outagedate": "11/25/2026 06:21:00 AM",
+      "estimatedreturntoservice": "12/04/2026 11:00:00 PM",
+      "reason": "Repair",
+      "isupcomingoutage": "N"
+    },
+    {
+      "station": "34 St-Penn Station",
+      "equipment": "EL228",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to downtown C/E platform",
+      "ADA": "Y",
+      "outagedate": "12/10/2026 03:00:00 AM",
+      "estimatedreturntoservice": "12/10/2026 06:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    },
+    {
+      "station": "34 St-Penn Station",
+      "equipment": "EL226",
+      "equipmenttype": "EL",
+      "serving": "Uptown C/E to mezzanine",
+      "ADA": "Y",
+      "outagedate": "12/10/2026 11:30:00 PM",
+      "estimatedreturntoservice": "12/11/2026 01:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipment": "EL421",
+      "equipmenttype": "EL",
+      "serving": "Manhattan-bound E/F/M/R to E/F/M/R/7 mezzanines",
+      "ADA": "Y",
+      "outagedate": "12/21/2026 10:00:00 PM",
+      "estimatedreturntoservice": "12/22/2026 06:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipment": "EL422",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to Queens-bound E/F/M/R",
+      "ADA": "Y",
+      "outagedate": "12/21/2026 10:00:00 PM",
+      "estimatedreturntoservice": "12/22/2026 06:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipment": "EL421",
+      "equipmenttype": "EL",
+      "serving": "Manhattan-bound E/F/M/R to E/F/M/R/7 mezzanines",
+      "ADA": "Y",
+      "outagedate": "01/22/2027 10:00:00 PM",
+      "estimatedreturntoservice": "01/23/2027 06:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    },
+    {
+      "station": "Jackson Hts-Roosevelt Av",
+      "equipment": "EL422",
+      "equipmenttype": "EL",
+      "serving": "Mezzanine to Queens-bound E/F/M/R",
+      "ADA": "Y",
+      "outagedate": "01/22/2027 10:00:00 PM",
+      "estimatedreturntoservice": "01/23/2027 06:00:00 AM",
+      "reason": "Maintenance",
+      "isupcomingoutage": "Y"
+    }
+  ]
+}

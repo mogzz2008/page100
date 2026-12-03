@@ -115,3 +115,93 @@ test('PageBuilder clips at the edges and carries fastext links', () => {
   assert.deepEqual(p.links, [['X', 101]]);
   assert.ok(p.every((r) => r.length === 40));
 });
+
+// ---- Task A3: pageTranscript ----
+
+import { pageTranscript } from '../src/transcript.js';
+import { C as TC, textToCodes as ttc } from '../src/teletext.js';
+import * as P from '../src/pages.js';
+import { readFileSync as rfs } from 'node:fs';
+import { activeAlerts, lineStatus, elevatorDetours } from '../src/data.js';
+
+test('pageTranscript: blank page returns empty string', () => {
+  assert.equal(pageTranscript(blankPage()), '');
+});
+
+test('pageTranscript: index page contains NEWS and SUBWAY, no control codes', () => {
+  const t = pageTranscript(P.indexPage());
+  assert.ok(t.includes('NEWS'), 'should contain NEWS');
+  assert.ok(t.includes('SUBWAY'), 'should contain SUBWAY');
+  // \n is the row separator — it is not a content control code.
+  // Check each row's characters individually.
+  for (const row of t.split('\n')) {
+    for (const ch of row) {
+      assert.ok(ch.codePointAt(0) >= 0x20, `control code 0x${ch.codePointAt(0).toString(16)} in transcript row`);
+    }
+  }
+});
+
+test('pageTranscript: concealed cells omitted by default, shown when reveal=true', () => {
+  const p = blankPage();
+  // row 5: conceal, then text
+  p[5] = [TC.CONCEAL, ...ttc('SECRET'), ...new Array(33).fill(0x20)];
+  const hidden = pageTranscript(p, { reveal: false });
+  const shown  = pageTranscript(p, { reveal: true });
+  assert.ok(!hidden.includes('SECRET'), 'concealed text must be absent when reveal=false');
+  assert.ok(shown.includes('SECRET'), 'concealed text must appear when reveal=true');
+});
+
+test('pageTranscript: double-height row read once, continuation row skipped', () => {
+  const p = blankPage();
+  p[5] = [TC.DOUBLE_HEIGHT, ...ttc('BIG TEXT')].concat(new Array(31).fill(0x20));
+  p[6] = ttc('SHOULD NOT APPEAR'.padEnd(40));
+  const t = pageTranscript(p);
+  const lines = t.split('\n');
+  // BIG TEXT appears exactly once
+  const bigCount = lines.filter((l) => l.includes('BIG TEXT')).length;
+  assert.equal(bigCount, 1, 'BIG TEXT should appear exactly once');
+  assert.ok(!t.includes('SHOULD NOT APPEAR'), 'continuation row must not appear');
+});
+
+test('pageTranscript: mosaic cells omitted', () => {
+  const p = blankPage();
+  // row 3: mosaic mode then a sixel glyph
+  p[3] = [TC.MOS_CYAN, 0x7f, 0x7e, ...new Array(37).fill(0x20)];
+  const t = pageTranscript(p);
+  // The raw mosaic character values must not appear as text
+  assert.ok(!t.includes(String.fromCharCode(0x7f)), 'mosaic 0x7f must be omitted');
+  assert.ok(!t.includes(String.fromCharCode(0x7e)), 'mosaic 0x7e must be omitted');
+});
+
+test('pageTranscript: row 0 (header) and row 24 (Fastext) excluded', () => {
+  const p = blankPage();
+  p[0]  = ttc('HEADER TEXT'.padEnd(40));
+  p[24] = ttc('FASTEXT ROW'.padEnd(40));
+  const t = pageTranscript(p);
+  assert.ok(!t.includes('HEADER TEXT'), 'row 0 must be excluded');
+  assert.ok(!t.includes('FASTEXT ROW'), 'row 24 must be excluded');
+});
+
+test('pageTranscript: pure — two calls return identical strings', () => {
+  const p = P.indexPage();
+  assert.equal(pageTranscript(p), pageTranscript(p));
+});
+
+test('pageTranscript: 320 detour page produces non-empty transcript', () => {
+  const fxDetours = JSON.parse(rfs(new URL('../fixtures/detours.json', import.meta.url)));
+  const detours = elevatorDetours(fxDetours.ene, fxDetours.eq);
+  const pages = P.detourPages(detours, false);
+  assert.ok(pages.length > 0, 'should have detour pages');
+  const t = pageTranscript(pages[0]);
+  assert.ok(t.length > 0, 'transcript of 320 page should be non-empty');
+});
+
+test('pageTranscript: at most 23 lines for any real page', () => {
+  const fxSubway = JSON.parse(rfs(new URL('../fixtures/subway-alerts.json', import.meta.url)));
+  const st = lineStatus(activeAlerts(fxSubway));
+  const pages = [P.indexPage(), P.subwayPage(st, true)];
+  for (const p of pages) {
+    const lines = pageTranscript(p).split('\n');
+    assert.ok(lines.length <= 23, `expected <=23 lines, got ${lines.length}`);
+  }
+});
