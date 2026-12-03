@@ -26,6 +26,7 @@ the same rules a 1980s TV chip used, and filled with live, keyless feeds:
 | **310** | Step-free watch: elevators and escalators out of service right now |
 | **320** | Step-free detours: the MTA's own advice for each broken lift, plus the nearest accessible stations |
 | **321** | Planned elevator outages, with start and return dates |
+| **330** | Station check: type your station, see every lift there (in service, out with return time, planned closure); red key opens its detour on 320 |
 | **400 / 401** | Weather now + 5 days, for Elmhurst NY or any city you type |
 | **500** | On this day, from Wikipedia |
 | **600** | Mosaic gallery (2x3 sixel art) |
@@ -48,6 +49,13 @@ No build step and no runtime dependencies: any static host works (a GitHub Pages
 `?` reveal · `H` hold · `I` index · `Enter` opens the story on page 102–110 · `Esc` leaves the editor.
 The on-screen remote does the same with a mouse or a thumb.
 
+## Screen readers
+
+The canvas is mirrored into a visually hidden `aria-live="polite"` transcript of the page on air (mosaics
+omitted, concealed text only after reveal, double height read once), and the canvas `aria-label` names the
+page and subpage ("Page 330, station check, 1 of 3"). It updates on navigation, subpage and reveal changes,
+never on the clock or flash, so a screen reader is not flooded. Press `H` to hold a rotating page.
+
 ## What makes it authentic
 
 - **Spacing attributes**: colour changes are *set-after*, New Background and Hold are *set-at*, so a colour
@@ -63,7 +71,7 @@ The on-screen remote does the same with a mouse or a thumb.
 ## Built with Kiro
 
 Phase 1 (decoder, feeds, editor, steering, specs, hooks, agent) was written before any Kiro session.
-Phases 2 and 3 were built in Kiro CLI. Details and evidence: [`docs/KIRO.md`](docs/KIRO.md).
+Phases 2, 3 and 4 were built in Kiro CLI (phase 4 ended early on Kiro's monthly usage limit; the review fixes after that were by hand). Details and evidence: [`docs/KIRO.md`](docs/KIRO.md).
 
 The `.kiro/` folder is part of the project:
 
@@ -82,8 +90,8 @@ The `.kiro/` folder is part of the project:
 ## Tests
 
 ```bash
-npm test                         # 85 unit tests (node:test), incl. fast-check property tests
-node tools/e2e.mjs               # 42 end-to-end checks in Chrome, live feeds
+npm test                         # 120 unit tests (node:test), incl. fast-check property tests
+node tools/e2e.mjs               # 55 end-to-end checks in Chrome, live feeds (56 offline)
 node tools/e2e.mjs --offline     # same checks with every third-party request blocked
 ```
 

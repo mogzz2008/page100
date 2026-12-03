@@ -93,3 +93,39 @@ Two small fixes made without Kiro, after a final review: page 320 now says on a 
 that it continues (`DETOUR: (1/2, MORE ON NEXT SUBPAGE)`, and `...CONTINUED (2/2)` on the next), with a new
 unit test; and the e2e 666 check holds subpages before stepping through them, because the 9-second auto-rotate
 could race it on a busy machine. Unit tests 84 -> 85; e2e 42/42 live and offline.
+
+## Phase 4: station check (330) and a screen you can hear, Kiro CLI (Thu Dec 3, 2026)
+
+**Why.** 310/320/321 list every broken lift in the city; a rider wants *their* station. And Page 100 drew
+everything on a `<canvas>`, so a screen reader heard only "Teletext screen". An accessibility service a screen
+reader cannot read was not finished.
+
+**Who wrote what.** We wrote `.kiro/specs/page100-phase4/requirements.md` (commit `d98e4a2`). Kiro CLI 3.7.1
+(`teletext-editor` agent, model `auto`) wrote `design.md` and `tasks.md`, then its own tooling, then the
+features, in seven recorded sessions between 4:43 and 5:46 PM ET (`docs/kiro-sessions/phase4/`, each with
+`.cast`, `.txt` and Kiro's `.jsonl`; `tools/kiro-run.sh` records them).
+
+| Session | What Kiro did |
+|---|---|
+| p4-spec | Read the three ENE feeds through the fetch MCP server (10 calls), wrote an 808-line design and a task plan. |
+| p4-spec-review | Our review: its design said *no* lift was out (it had read only the first pages of the feed). Kiro re-read `nyct_ene.json` in pages (8 calls), found 34 current outages, fixed the design, dropped a fabricated fixture date, and reordered the plan so tooling came first. |
+| K (tooling first) | Wrote `.kiro/steering/accessibility.md`, the hook `.kiro/hooks/a11y-on-save.json` and a second custom agent, `.kiro/agents/a11y-reviewer.json`. |
+| A | Test-first: station-name normaliser and matcher, `stationStatus` (equipment + current + planned outages joined by equipment number), `src/transcript.js` (pure: page buffer to plain text, no mosaics, concealed text only when revealed, double height read once), a fast-check property (no control codes, at most 24 lines), and it ran ahead into the 330 builders and routing. Unit tests 85 -> 118. |
+| B | Checked the builders against the plan (already done in A). |
+| C | Wired the 330 input mode, the red-key deep link to the matching 320 subpage, `#transcript` (`aria-live="polite"`) and the canvas `aria-label`, updated only on navigation, never from the 500 ms flash/clock frame. |
+| D | E2E for 330 and the transcript (42 -> 55 checks). **Stopped mid-session:** the Kiro account hit its monthly usage limit (`UsageLimitReachedError`) during its last e2e run. |
+
+**Hooks, from Kiro's logs** (`ContextualHookInvoked` in `phase4/*.jsonl`): *Unit tests on save* 39 times,
+the new *Accessibility tests on save* 15 times (first fired in session A, minutes after Kiro wrote it in K),
+the *40x25 geometry guard* 6 and *Keep fixtures honest* 4. The new `accessibility.md` was
+included alongside the three original steering docs in every build session after K (A-D, `steering_inclusion` events). None of these hook runs is logged as catching a failure.
+
+**What the limit cost.** The planned last step was Kiro's own `a11y-reviewer` agent reviewing the phase and
+writing findings back as tasks for `teletext-editor`. That run failed straight away on the usage limit, so we
+reviewed it ourselves and fixed six findings by hand (Session R in `tasks.md`; commits say "by hand"):
+the 330 fixture had real equipment ids but paraphrased text, so `tools/build-station-fixture.mjs` now rebuilds
+it verbatim from the live feeds; lifts out are listed first; no mid-word cuts; the transcript also updates for
+NO MATCH, DID YOU MEAN and carousel rotation; Esc can leave the 330 prompt; and the index was regrouped.
+
+**Result.** Unit tests 85 -> 120 (118 by Kiro, 2 by hand); e2e 42 -> 55 live and 56 offline; lint 0.
+Still not used: the Kiro IDE, Kiro Web, Crew and Powers.
