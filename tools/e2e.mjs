@@ -30,14 +30,102 @@ check('canvas renders pixels', (await lit()) > 0.05, `lit=${(await lit()).toFixe
 check('Bedstead font loaded', await page.evaluate(() => document.fonts.check('20px Bedstead')));
 await shot('100-index');
 
-for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'], [310, '310'], [320, '320'], [321, '321'], [400, '400'], [500, '500'], [600, '600'], [888, '888']]) {
+// ── Task D3: transcript region ────────────────────────────────────────────
+{
+  // Transcript element exists after page 100 loads
+  const transcriptExists = await page.evaluate(() => !!document.getElementById('transcript'));
+  check('D3: transcript element exists', transcriptExists);
+
+  // Transcript is non-empty on page 100
+  const t100 = await page.evaluate(() => document.getElementById('transcript').textContent);
+  check('D3: transcript non-empty on page 100', t100.trim().length > 0, `len=${t100.trim().length}`);
+
+  // Canvas aria-label contains the page number
+  const label100 = await page.evaluate(() => document.getElementById('screen').getAttribute('aria-label'));
+  check('D3: canvas aria-label contains page number on 100', /100/.test(label100 || ''), label100 || '');
+
+  // Transcript must not change across a flash tick (wait > 500 ms, re-read)
+  const tBefore = await page.evaluate(() => document.getElementById('transcript').textContent);
+  await new Promise((r) => setTimeout(r, 650));
+  const tAfter = await page.evaluate(() => document.getElementById('transcript').textContent);
+  check('D3: transcript unchanged across flash tick', tBefore === tAfter, `before=${tBefore.length} after=${tAfter.length}`);
+
+  // Navigate to 320 and confirm transcript is non-empty
+  await page.keyboard.type('320'); await settle(320);
+  const t320 = await page.evaluate(() => document.getElementById('transcript').textContent);
+  check('D3: transcript non-empty on page 320', t320.trim().length > 0, `len=${t320.trim().length}`);
+
+  // Canvas aria-label reflects page 320
+  const label320 = await page.evaluate(() => document.getElementById('screen').getAttribute('aria-label'));
+  check('D3: canvas aria-label contains 320', /320/.test(label320 || ''), label320 || '');
+
+  // Return to 100
+  await page.keyboard.press('i'); await settle(100);
+}
+
+for (const [n, keys] of [[101, '101'], [102, '102'], [300, '300'], [301, '301'], [310, '310'], [320, '320'], [321, '321'], [330, '330'], [400, '400'], [500, '500'], [600, '600'], [888, '888']]) {
   await page.keyboard.type(keys);
   await settle(n);
   const s = await st();
   check(`page ${n} via keypad`, s.showing === n && s.n >= 1, `subpages=${s.n} live=${s.live}`);
   await shot(String(n));
+  // 330 opens in station input mode; digit keys go into the query, not navigation.
+  // Navigate away via the cyan Fastext button (index → 100) so the next iteration works.
+  if (n === 330 && s.input === 'station') {
+    await page.click('.fast.cyan');
+    await settle(100);
+  }
 }
 check(`feeds ${offline ? 'fall back to recorded fixtures' : 'are live'}`, (await st()).live === !offline || offline);
+
+// ── Task D2: page 330 station search ─────────────────────────────────────
+{
+  // 330 opens in prompt mode (input === 'station')
+  await page.keyboard.type('330'); await settle(330);
+  const s330 = await st();
+  check('D2: page 330 loads in station input mode', s330.showing === 330 && s330.input === 'station', `input=${s330.input}`);
+  await shot('330-prompt');
+
+  // Typing populates the prompt row; check query appears in input state
+  await page.keyboard.type('1 Av');
+  await new Promise((r) => setTimeout(r, 100));
+  const q330 = await page.evaluate(() => window.__page100.query);
+  check('D2: typed query tracked in state', q330 === '1 Av', `query=${JSON.stringify(q330)}`);
+
+  // Press Enter — offline fixture for "1 Av" resolves to STEP-FREE NOW
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => {
+    const s = window.__page100;
+    return s.input === null && s.showing === 330 && !s.searching;
+  }, { timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 300));
+  const afterSearch = await st();
+  check('D2: search resolves to result pages', afterSearch.input === null && afterSearch.n >= 1, `input=${afterSearch.input} pages=${afterSearch.n}`);
+  if (offline) {
+    // Should be recorded feed offline
+    check('D2: 330 shows recorded feed offline', afterSearch.live === false, `live=${afterSearch.live}`);
+  }
+  await shot('330-result');
+
+  // Go back to 330 prompt to test Esc
+  await page.keyboard.type('330'); await settle(330);
+  await page.keyboard.type('Herald');
+  await new Promise((r) => setTimeout(r, 100));
+  await page.keyboard.press('Escape');
+  // Esc reloads the prompt page (goTo(330)) — input stays 'station', query cleared
+  await settle(330);
+  const afterEsc = await st();
+  check('D2: Esc from prompt stays on 330 prompt', afterEsc.showing === 330 && afterEsc.input === 'station', `showing=${afterEsc.showing} input=${afterEsc.input}`);
+
+  // Test no-match error path
+  await page.keyboard.type('330'); await settle(330);
+  await page.keyboard.type('xyznotastation');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__page100.error.length > 0 || window.__page100.input === null, { timeout: 10000 });
+  await new Promise((r) => setTimeout(r, 200));
+  const noMatch = await page.evaluate(() => ({ error: window.__page100.error, input: window.__page100.input }));
+  check('D2: no-match shows error on prompt', noMatch.error.length > 0 && noMatch.input === 'station', `error=${JSON.stringify(noMatch.error)}`);
+}
 
 // 310 red Fastext navigates to 320
 await page.keyboard.type('310'); await settle(310);
