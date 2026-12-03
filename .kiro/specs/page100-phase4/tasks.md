@@ -2,7 +2,65 @@
 
 Each task is self-contained and verifiable. Run `node --test tests/*.test.js` after each one.
 Requirement numbers refer to `requirements.md`. Design section numbers refer to `design.md`.
-Tasks are grouped into four sessions; each session can be built and committed independently.
+Tasks are grouped into six sessions; each session can be built and committed independently.
+Session K must be completed first so the steering document and save hook are active while all
+subsequent code is written.
+
+---
+
+## Session K — Kiro tooling (do this first)
+
+- [ ] **Task E1 — `.kiro/steering/accessibility.md`** *(Req 4.1 / Design §13.1)*
+  Create `.kiro/steering/accessibility.md` with frontmatter `inclusion: always`. Content:
+  - Canvas MUST carry `aria-label` naming the page on air (page number, title, subpage count).
+  - App MUST keep `role="region"` `aria-live="polite"` region updated on every navigation.
+  - Transcript MUST exclude row 0, row 24, mosaic cells, and concealed text (unless revealed).
+  - Double-height continuation rows MUST be skipped (read the content row once only).
+  - Transcript MUST NOT update on flash ticks or clock ticks.
+  - Transcript logic MUST live in `src/transcript.js` (pure, no DOM) and be unit-tested.
+  - Page 700 (editor) is out of scope for live announcements.
+  - Every interactive prompt page MUST display a plain-text description of the expected input
+    so a screen reader announces what the user should type.
+  *Test:* No code test; verified by review. Steering file must be loadable as a resource.
+
+- [ ] **Task E2 — `.kiro/hooks/a11y-on-save.json`** *(Req 4.2 / Design §13.2)*
+  Create `.kiro/hooks/a11y-on-save.json`:
+  ```json
+  {
+    "version": "v1",
+    "hooks": [
+      {
+        "name": "Accessibility tests on save",
+        "trigger": "PostFileSave",
+        "matcher": "(src/transcript\\.js|src/stations\\.js|src/app\\.js|index\\.html)$",
+        "action": {
+          "type": "command",
+          "command": "node --test tests/teletext.test.js tests/pages.test.js tests/property.test.js"
+        }
+      }
+    ]
+  }
+  ```
+  *Test:* Save `src/transcript.js` after Task A3 and confirm the hook fires (output visible
+  in the CLI). No separate automated test for the hook itself.
+
+- [ ] **Task E3 — `.kiro/agents/a11y-reviewer.json`** *(Req 4.3 / Design §13.3)*
+  Create `.kiro/agents/a11y-reviewer.json`:
+  ```json
+  {
+    "name": "a11y-reviewer",
+    "description": "Reviews a finished phase against the accessibility spec and appends tasks",
+    "prompt": "You are a read-only accessibility auditor for Page 100. Your job:\n1. Read src/transcript.js, src/app.js, and index.html.\n2. Run: node --test tests/*.test.js\n3. Compare the results against .kiro/steering/accessibility.md and .kiro/specs/page100-phase4/requirements.md.\n4. For every gap or failure, write a numbered task (with acceptance criteria and test) under a new section '## Session R — Review findings' in .kiro/specs/page100-phase4/tasks.md.\nYou may only write to tasks.md. Do not modify source files.",
+    "tools": ["read", "shell", "write"],
+    "resources": [
+      "file://.kiro/steering/accessibility.md",
+      "file://.kiro/specs/page100-phase4/requirements.md"
+    ]
+  }
+  ```
+  Note: `write` is listed because the agent must append to `tasks.md`. Restrict by convention
+  (the agent prompt says "only write to tasks.md"); the tool permission is the minimum needed.
+  *Test:* The agent JSON must be valid JSON. No automated test.
 
 ---
 
@@ -43,7 +101,7 @@ Tasks are grouped into four sessions; each session can be built and committed in
   - Sort order: ADA elevators first, then non-ADA elevators, then escalators; within each
     group sort by `equipmentno`.
   *Test (write first):* `tests/data.test.js` —
-    - With OUT fixture: `stationStatus('Atlantic Av-Barclays Ctr', ene, eq)` → verdict `'LIFT OUT'`,
+    - With OUT fixture: `stationStatus('34 St-Penn Station', ene, eq)` → verdict `'LIFT OUT'`,
       at least one equipment with `status === 'OUT'`.
     - With PLANNED fixture: `stationStatus('Jackson Hts-Roosevelt Av', ene, eq)` → verdict
       `'STEP-FREE NOW'` (no current ADA outage), equipment has `status === 'PLANNED'`.
@@ -81,16 +139,45 @@ Tasks are grouped into four sessions; each session can be built and committed in
 
 - [ ] **Task A5 — `fixtures/station-check.json`** *(Req 5.1, 5.2 / Design §15)*
   Create `fixtures/station-check.json` as `{ "ene": [...], "eq": [...] }`.
-  - `eq`: 2 records for "1 Av" (EL292, EL293 — step-free), 3 records for
-    "Atlantic Av-Barclays Ctr" (EL305, EL306, EL307 — at least one manufactured
-    `isupcomingoutage: "N"` entry in `ene` to show LIFT OUT), 2 records for
-    "Jackson Hts-Roosevelt Av" (EL421, EL422 — planned). All `eq` fields verbatim from live
-    feed. All `isactive: "Y"`, `ADA: "Y"`, `equipmenttype: "EL"`.
-  - `ene`: 0 current outages for "1 Av"; ≥1 current outage (`isupcomingoutage: "N"`) for one
-    of the Atlantic Av equipment IDs (date may be a past date if none live when fixture is
-    built — text values verbatim from live records); upcoming outages for EL421/EL422.
-  - Trim every field to only what `stationStatus` and `matchStation` use; no personal data.
-  *Test:* Task A2's tests load this fixture without throwing.
+  All field values are verbatim from the live feed read on 2026-12-03; no dates or values
+  are fabricated.
+
+  **`eq` array — 6 records covering 3 stations:**
+  - "34 St-Penn Station": EL226 ("Uptown C/E to mezzanine") and EL228 ("Mezzanine to
+    downtown C/E"). Both ADA=Y, isactive=Y, equipmenttype=EL.
+  - "1 Av": EL292 ("Street to 8 Av-bound platform") and EL293 ("Street to Brooklyn-bound
+    platform"). Both ADA=Y, isactive=Y, equipmenttype=EL.
+  - "Jackson Hts-Roosevelt Av": EL421 ("Manhattan-bound E/F/M/R to E/F/M/R/7 mezzanines")
+    and EL422 ("Mezzanine to Queens-bound E/F/M/R"). Both ADA=Y, isactive=Y, equipmenttype=EL.
+  Trim every record to only the fields `stationStatus` and `matchStation` use:
+  `station`, `equipmentno`, `equipmenttype`, `serving`, `ADA`, `isactive`,
+  `shortdescription`, `alternativeroute`, `nextadanorth`, `nextadasouth`.
+
+  **`ene` array — 8 records:**
+  - EL228 current (N): outagedate `"12/03/2026 08:24:00 AM"`, ERT `"12/03/2026 11:00:00 PM"`,
+    reason `"Under Investigation"`, isupcomingoutage `"N"`.
+  - EL226 current (N): outagedate `"11/25/2026 06:21:00 AM"`, ERT `"12/04/2026 11:00:00 PM"`,
+    reason `"Repair"`, isupcomingoutage `"N"`.
+  - EL228 planned (Y): outagedate `"12/10/2026 03:00:00 AM"`, ERT `"12/10/2026 06:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  - EL226 planned (Y): outagedate `"12/10/2026 11:30:00 PM"`, ERT `"12/11/2026 01:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  - EL421 planned (Y): outagedate `"12/21/2026 10:00:00 PM"`, ERT `"12/22/2026 06:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  - EL422 planned (Y): outagedate `"12/21/2026 10:00:00 PM"`, ERT `"12/22/2026 06:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  - EL421 planned (Y): outagedate `"01/22/2027 10:00:00 PM"`, ERT `"01/23/2027 06:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  - EL422 planned (Y): outagedate `"01/22/2027 10:00:00 PM"`, ERT `"01/23/2027 06:00:00 AM"`,
+    reason `"Maintenance"`, isupcomingoutage `"Y"`.
+  No records for EL292 or EL293 (1 Av is step-free).
+  Trim every ENE record to: `station`, `equipment`, `equipmenttype`, `serving`, `ADA`,
+  `outagedate`, `estimatedreturntoservice`, `reason`, `isupcomingoutage`.
+
+  *Test:* Task A2's tests load this fixture without throwing; `stationStatus('34 St-Penn Station', ene, eq)`
+  returns verdict `'LIFT OUT'`; `stationStatus('1 Av', ene, eq)` returns verdict `'STEP-FREE NOW'`;
+  `stationStatus('Jackson Hts-Roosevelt Av', ene, eq)` returns verdict `'STEP-FREE NOW'` with
+  at least one equipment having `status === 'PLANNED'`.
 
 ---
 
@@ -260,62 +347,6 @@ Tasks are grouped into four sessions; each session can be built and committed in
 
 ---
 
-## Session E — Kiro tooling
-
-- [ ] **Task E1 — `.kiro/steering/accessibility.md`** *(Req 4.1 / Design §13.1)*
-  Create `.kiro/steering/accessibility.md` with frontmatter `inclusion: always`. Content:
-  - Canvas MUST carry `aria-label` naming the page on air (page number, title, subpage count).
-  - App MUST keep `role="region"` `aria-live="polite"` region updated on every navigation.
-  - Transcript MUST exclude row 0, row 24, mosaic cells, and concealed text (unless revealed).
-  - Double-height continuation rows MUST be skipped (read the content row once only).
-  - Transcript MUST NOT update on flash ticks or clock ticks.
-  - Transcript logic MUST live in `src/transcript.js` (pure, no DOM) and be unit-tested.
-  - Page 700 (editor) is out of scope for live announcements.
-  - Every interactive prompt page MUST display a plain-text description of the expected input
-    so a screen reader announces what the user should type.
-  *Test:* No code test; verified by review. Steering file must be loadable as a resource.
-
-- [ ] **Task E2 — `.kiro/hooks/a11y-on-save.json`** *(Req 4.2 / Design §13.2)*
-  Create `.kiro/hooks/a11y-on-save.json`:
-  ```json
-  {
-    "version": "v1",
-    "hooks": [
-      {
-        "name": "Accessibility tests on save",
-        "trigger": "PostFileSave",
-        "matcher": "(src/transcript\\.js|src/stations\\.js|src/app\\.js|index\\.html)$",
-        "action": {
-          "type": "command",
-          "command": "node --test tests/teletext.test.js tests/pages.test.js tests/property.test.js"
-        }
-      }
-    ]
-  }
-  ```
-  *Test:* Save `src/transcript.js` after Task A3 and confirm the hook fires (output visible
-  in the CLI). No separate automated test for the hook itself.
-
-- [ ] **Task E3 — `.kiro/agents/a11y-reviewer.json`** *(Req 4.3 / Design §13.3)*
-  Create `.kiro/agents/a11y-reviewer.json`:
-  ```json
-  {
-    "name": "a11y-reviewer",
-    "description": "Reviews a finished phase against the accessibility spec and appends tasks",
-    "prompt": "You are a read-only accessibility auditor for Page 100. Your job:\n1. Read src/transcript.js, src/app.js, and index.html.\n2. Run: node --test tests/*.test.js\n3. Compare the results against .kiro/steering/accessibility.md and .kiro/specs/page100-phase4/requirements.md.\n4. For every gap or failure, write a numbered task (with acceptance criteria and test) under a new section '## A11y review findings' in .kiro/specs/page100-phase4/tasks.md.\nYou may only write to tasks.md. Do not modify source files.",
-    "tools": ["read", "shell", "write"],
-    "resources": [
-      "file://.kiro/steering/accessibility.md",
-      "file://.kiro/specs/page100-phase4/requirements.md"
-    ]
-  }
-  ```
-  Note: `write` is listed because the agent must append to `tasks.md`. Restrict by convention
-  (the agent prompt says "only write to tasks.md"); the tool permission is the minimum needed.
-  *Test:* The agent JSON must be valid JSON. No automated test.
-
----
-
 ## Final validation
 
 - [ ] **Task F1 — Full test run** *(all requirements)*
@@ -325,9 +356,31 @@ Tasks are grouped into four sessions; each session can be built and committed in
 
 ---
 
+## Session R — Review
+
+The a11y-reviewer agent (Task E3) runs after Task F1 completes and reviews the finished phase
+against `requirements.md` and `.kiro/steering/accessibility.md`. It appends its findings as new
+numbered tasks below. The teletext-editor agent then implements each finding test-first.
+
+- [ ] **Task R0 — Trigger the a11y-reviewer agent**
+  After Task F1 passes, invoke the `a11y-reviewer` agent defined in
+  `.kiro/agents/a11y-reviewer.json`. The agent will:
+  1. Read `src/transcript.js`, `src/app.js`, and `index.html`.
+  2. Run `node --test tests/*.test.js` and record any failures.
+  3. Compare the results against `.kiro/steering/accessibility.md` and
+     `.kiro/specs/page100-phase4/requirements.md`.
+  4. Append its findings as tasks R1, R2, … under "Session R — Review findings" in this file.
+  *Acceptance:* The agent runs without error and either appends at least one finding or
+  writes "No findings — all requirements met." Each finding task must include acceptance
+  criteria and a test.
+
+<!-- The a11y-reviewer agent appends tasks R1, R2, ... here after Task R0 runs. -->
+
+---
+
 ## Appendix: ENE feed fields relied on
 
-Field names confirmed from live feeds on 2027-01-21.
+Field names confirmed from live feeds on 2026-12-03.
 
 ### `nyct_ene_equipments.json` (equipment directory)
 

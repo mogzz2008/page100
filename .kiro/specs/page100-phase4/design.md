@@ -2,7 +2,7 @@
 
 ## 1. Live feed field inventory
 
-Field names taken from the live feeds on 2027-01-21. Feeds confirmed: all three ENE endpoints
+Field names taken from the live feeds on 2026-12-03. Feeds confirmed: all three ENE endpoints
 return the same schema as documented in phase 3 design. No new fields; details below are the
 subset relevant to phase 4.
 
@@ -49,9 +49,13 @@ Only contains upcoming outages (`isupcomingoutage: "Y"`). Page 330 reads from th
 directly, so the upcoming feed is not fetched separately for page 330; it is already used by
 page 321.
 
-**Live observation (2027-01-21):** When no lifts are currently out of service, every entry in
-`nyct_ene.json` has `isupcomingoutage: "Y"`. This is a valid state; the 330 adapter must handle
-it cleanly.
+**Live observation (2026-12-03):** The feed contained 230 records. 34 had `isupcomingoutage: "N"`
+(current outages) and 196 had `isupcomingoutage: "Y"` (upcoming). Of the 34 current outages,
+12 were ADA elevators (`ADA: "Y"`, `equipmenttype: "EL"`), spread across stations including
+34 St-Penn Station (EL226, EL228), Simpson St, Fulton St, Utica Av, Rockaway Blvd, 61 St-Woodside,
+49 St, 161 St-Yankee Stadium, Flushing-Main St, and 42 St-Port Authority Bus Terminal. The
+adapter must handle both states: feeds where every record is `"Y"` (all clear) and feeds where
+`"N"` records are present (lifts currently out).
 
 
 ## 2. Data flow for page 330
@@ -656,7 +660,7 @@ New file `.kiro/agents/a11y-reviewer.json`:
   "name": "a11y-reviewer",
   "description": "Reviews a finished phase against the accessibility spec and writes new tasks",
   "prompt": "You are a read-only accessibility auditor for Page 100. ...",
-  "tools": ["read", "shell"],
+  "tools": ["read", "shell", "write"],
   "resources": [
     "file://.kiro/steering/accessibility.md",
     "file://.kiro/specs/page100-phase4/requirements.md"
@@ -667,10 +671,10 @@ New file `.kiro/agents/a11y-reviewer.json`:
 The prompt instructs the agent to: (1) read `src/transcript.js`, `src/app.js`, and
 `index.html`; (2) run `node --test tests/*.test.js`; (3) compare the result against
 `requirements.md` and `accessibility.md`; and (4) append numbered tasks to `tasks.md`
-under a new section `## A11y review findings`.
+under a new section `## Session R — Review findings`.
 
-The agent has `read` + `shell` tools only — no `write` on source files. It may write to
-`tasks.md` to append its findings.
+The agent has `read`, `shell`, and `write` tools. The `write` permission covers `tasks.md`
+only — the agent prompt says "only write to tasks.md". It may not modify source files.
 
 
 ## 14. Test plan summary
@@ -747,24 +751,37 @@ Use `fc.array(fc.array(fc.integer({min:0, max:0x7f}), {minLength:40, maxLength:4
 
 ## 15. Fixture: `fixtures/station-check.json`
 
-Built from live feeds for 3 stations. Use only the minimum fields the adapter needs.
+Built from the live feeds read on 2026-12-03. Use only the minimum fields the adapter needs.
+All field values are verbatim from the live feed; no dates are fabricated.
 
-**Station 1 — "1 Av" (L train) — STEP-FREE NOW (all elevators in service).**
-`eq` records: EL292 and EL293 (both from live feed, ADA=Y, isactive=Y, alternativeroute present).
-`ene` records: none with `equipment` matching EL292 or EL293 and `isupcomingoutage: "N"`.
+**Station 1 — "34 St-Penn Station" (A/C/E/1/2/3) — LIFT OUT.**
+Two ADA elevators were currently out of service on 2026-12-03.
+`eq` records: EL226 ("Uptown C/E to mezzanine") and EL228 ("Mezzanine to downtown C/E").
+`ene` records:
+- EL228, `isupcomingoutage: "N"`, outagedate `"12/03/2026 08:24:00 AM"`,
+  estimatedreturntoservice `"12/03/2026 11:00:00 PM"`, reason `"Under Investigation"`.
+- EL226, `isupcomingoutage: "N"`, outagedate `"11/25/2026 06:21:00 AM"`,
+  estimatedreturntoservice `"12/04/2026 11:00:00 PM"`, reason `"Repair"`.
+- EL228, `isupcomingoutage: "Y"`, outagedate `"12/10/2026 03:00:00 AM"`,
+  estimatedreturntoservice `"12/10/2026 06:00:00 AM"`, reason `"Maintenance"`.
+- EL226, `isupcomingoutage: "Y"`, outagedate `"12/10/2026 11:30:00 PM"`,
+  estimatedreturntoservice `"12/11/2026 01:00:00 AM"`, reason `"Maintenance"`.
 
-**Station 2 — "Atlantic Av-Barclays Ctr" (B/D/N/Q/R/2/3/4/5/LIRR) — LIFT OUT or PLANNED.**
-`eq` records: 3 real equipment records from the live equipments feed for this station.
-`ene` records: at least one with `isupcomingoutage: "N"` for one of those equipmentnos
-(if none live at fixture-build time, manufacture one with a past `outagedate` and
-`isupcomingoutage: "N"` — text values verbatim from real records, only the date fabricated).
+**Station 2 — "1 Av" (L train) — STEP-FREE NOW (all elevators in service).**
+`eq` records: EL292 ("Street to 8 Av-bound platform") and EL293 ("Street to Brooklyn-bound
+platform"), both from live feed, ADA=Y, isactive=Y, alternativeroute present.
+`ene` records: none — no entries in the live feed for EL292 or EL293.
 
 **Station 3 — "Jackson Hts-Roosevelt Av" (E/F/M/R/7) — PLANNED CLOSURE.**
-`eq` records: 2 equipment records (EL421, EL422 from live feed).
-`ene` records: entries for EL421 and EL422 with `isupcomingoutage: "Y"` (from live feed).
+`eq` records: EL421 ("Manhattan-bound E/F/M/R to E/F/M/R/7 mezzanines") and EL422
+("Mezzanine to Queens-bound E/F/M/R").
+`ene` records: four entries, all `isupcomingoutage: "Y"`:
+- EL421, outagedate `"12/21/2026 10:00:00 PM"`, ERT `"12/22/2026 06:00:00 AM"`, reason `"Maintenance"`.
+- EL422, outagedate `"12/21/2026 10:00:00 PM"`, ERT `"12/22/2026 06:00:00 AM"`, reason `"Maintenance"`.
+- EL421, outagedate `"01/22/2027 10:00:00 PM"`, ERT `"01/23/2027 06:00:00 AM"`, reason `"Maintenance"`.
+- EL422, outagedate `"01/22/2027 10:00:00 PM"`, ERT `"01/23/2027 06:00:00 AM"`, reason `"Maintenance"`.
 
-All text values verbatim from the live feed. No invented field names or values except dates
-where needed to demonstrate a current outage.
+All text values are verbatim from the live feed. No field values are fabricated.
 
 
 ## 16. Data flow summary
@@ -797,7 +814,7 @@ page buffer ──────────────────────�
 
 ## 17. Field names relied on
 
-Taken from live feeds on 2027-01-21:
+Taken from live feeds on 2026-12-03:
 
 **`nyct_ene_equipments.json`:** `station`, `equipmentno`, `equipmenttype`, `serving`, `ADA`,
 `isactive`, `shortdescription`, `alternativeroute`, `nextadanorth`, `nextadasouth`.
